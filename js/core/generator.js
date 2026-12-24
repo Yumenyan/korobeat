@@ -310,24 +310,27 @@ export function repair(c, a = 0, b = c.rows) {
   return false;
 }
 
+const half = c => (c.floor[0].length - 1) / 2, clampN = (c, l) => Math.max(0, Math.min(c.floor[0].length - 1, l)); // MASTERは7レーン以上
 export function finishGems(c, x) {
+  const W = c.floor[0].length, H = half(c);
   const want = Math.round((c.rows / x.rps) * (0.25 + c.params.gems * 0.55)), on = [];
   // ルート上で取れないジェムは外す
-  for (let r = 0; r < c.rows; r++) for (let l = 0; l < LANES; l++) if (c.obj[r][l] === '*') { if (Math.abs(c.route[r] - (l - 2)) < 0.5) on.push([r, l]); else c.obj[r][l] = '.'; }
+  for (let r = 0; r < c.rows; r++) for (let l = 0; l < W; l++) if (c.obj[r][l] === '*') { if (Math.abs(c.route[r] - (l - H)) < 0.5) on.push([r, l]); else c.obj[r][l] = '.'; }
   const s = r => x.grid.mid[r] + x.grid.high[r] * 0.5 + (r % x.sub === 0 ? 0.3 : 0);
   if (on.length > want) { on.sort((p, q) => s(p[0]) - s(q[0])); for (const [r, l] of on.slice(0, on.length - want)) c.obj[r][l] = '.'; }
-  else { const have = new Set(on.map(o => o[0])), q = []; for (let r = 4; r < c.rows - 2; r++) q.push(r); q.sort((p, w) => s(w) - s(p)); let n = on.length; for (const r of q) { if (n >= want) break; let ok = true; for (let k = -3; k <= 3; k++) if (have.has(r + k)) ok = false; const l = clampL(Math.round(c.route[r] + 2)); if (ok && c.obj[r][l] === '.' && Math.abs(c.route[r] - (l - 2)) < 0.3) { c.obj[r][l] = '*'; have.add(r); n++; } } }
+  else { const have = new Set(on.map(o => o[0])), q = []; for (let r = 4; r < c.rows - 2; r++) q.push(r); q.sort((p, w) => s(w) - s(p)); let n = on.length; for (const r of q) { if (n >= want) break; let ok = true; for (let k = -3; k <= 3; k++) if (have.has(r + k)) ok = false; const l = clampN(c, Math.round(c.route[r] + H)); if (ok && c.obj[r][l] === '.' && Math.abs(c.route[r] - (l - H)) < 0.3) { c.obj[r][l] = '*'; have.add(r); n++; } } }
 }
 export function checkpoints(c, sections, bar) {
+  const H = half(c);
   const targets = [0.25, 0.5, 0.75].map(t => t * c.rows), used = [];
   for (const t of targets) {
     const starts = sections.map(s => s.bar * bar).concat(Array.from({ length: Math.floor(c.rows / bar) }, (_, i) => i * bar)); const near = starts.filter(r => r > bar && r < c.rows - bar).sort((a, b) => Math.abs(a - t) - Math.abs(b - t) - (sections.some(s => s.bar * bar === a) ? bar * 1.5 : 0) + (sections.some(s => s.bar * bar === b) ? bar * 1.5 : 0));
-    find: for (const s of near) for (let k = 0; k < bar; k++) { const r = s + k; if (r >= c.rows - 4 || used.some(u => Math.abs(u - r) < bar * 2)) continue; if (c.routeY[r] > 0) continue; const l = clampL(Math.round(c.route[r] + 2)); if (Math.abs(c.route[r] - (l - 2)) > 0.3 || c.floor[r][l] === '.' || FLOOR[c.floor[r][l]].jump || OBJ[c.obj[r][l]].solid) continue; c.obj[r][l] = 'C'; used.push(r); break find; }
+    find: for (const s of near) for (let k = 0; k < bar; k++) { const r = s + k; if (r >= c.rows - 4 || used.some(u => Math.abs(u - r) < bar * 2)) continue; if (c.routeY[r] > 0) continue; const l = clampN(c, Math.round(c.route[r] + H)); if (Math.abs(c.route[r] - (l - H)) > 0.3 || c.floor[r][l] === '.' || FLOOR[c.floor[r][l]].jump || OBJ[c.obj[r][l]].solid) continue; c.obj[r][l] = 'C'; used.push(r); break find; }
   }
 }
 // 両脇の見せ場。区間の頭は門の連なり、盛り上がる所は大柱と大槌が拍ごとに立つ。静かな所は置かない(差をつける)
 export function stage(c, sections, bar) {
-  const sub = c.timing.sub, put = (r, ch) => { if (r < 0 || r >= c.rows) return; let best = -1, d = -1; for (let l = 0; l < LANES; l++) if (c.obj[r][l] === '.') { const k = Math.abs(c.route[r] - (l - 2)); if (k > d) { d = k; best = l; } } if (best >= 0) c.obj[r][best] = ch; };
+  const W = c.floor[0].length, H = half(c), sub = c.timing.sub, put = (r, ch) => { if (r < 0 || r >= c.rows) return; let best = -1, d = -1; for (let l = 0; l < W; l++) if (c.obj[r][l] === '.') { const k = Math.abs(c.route[r] - (l - H)); if (k > d) { d = k; best = l; } } if (best >= 0) c.obj[r][best] = ch; };
   sections.forEach((s, i) => {
     const r0 = s.bar * bar, e = s.energy, rise = e - (sections[i - 1]?.energy ?? 0), bpb = bar / sub;
     for (let b = 0; b < s.len; b++) for (let k = 0; k < bpb; k++) {
@@ -338,7 +341,8 @@ export function stage(c, sections, bar) {
   });
 }
 export function accentTiles(c, grid, a = 0, b = c.rows) {
-  for (let r = a; r < b; r++) { if (grid.low[r] > 0.6 && r % c.timing.sub === 0) { for (let l = 0; l < LANES; l++) if (c.floor[r][l] === '#') c.floor[r][l] = '+'; } else if (grid.high[r] > 0.62 || grid.mid[r] > 0.7) { const l = clampL(Math.round((c.route?.[r] ?? 0) + 2)); if (c.floor[r][l] === '#') c.floor[r][l] = '+'; } }
+  const W = c.floor[0].length, H = half(c);
+  for (let r = a; r < b; r++) { if (grid.low[r] > 0.6 && r % c.timing.sub === 0) { for (let l = 0; l < W; l++) if (c.floor[r][l] === '#') c.floor[r][l] = '+'; } else if (grid.high[r] > 0.62 || grid.mid[r] > 0.7) { const l = clampN(c, Math.round((c.route?.[r] ?? 0) + H)); if (c.floor[r][l] === '#') c.floor[r][l] = '+'; } }
 }
 function directEvents(c, sections, bar, rng, plan = []) {
   const ev = c.events, sub = c.timing.sub, rd = v => Math.round(Math.max(-1, Math.min(1, v)) * 100) / 100; let dir = 1;

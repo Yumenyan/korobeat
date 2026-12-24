@@ -65,7 +65,7 @@ export function solve(c, { speed, gemPull = 0.9 } = {}) {
     for (let i = 0; i < NX; i++) {
       sup[i] = supported(fr, xs[i], 0.02);
       const p = sup[i] ? padAt(fr, xs[i]) : null; pad[i] = p ? off[kinds.indexOf(p)] : 0;
-      const f = xs[i] - Math.round(xs[i] - laneX(0, N)) - laneX(0, N); cen[i] = f * f * 0.5;
+      const f = xs[i] - Math.round(xs[i] - laneX(0, N)) - laneX(0, N); cen[i] = f * f * 0.5 + (fr[Math.round(xs[i] - laneX(0, N))] === 'b' ? 3 : 0); /* 盲目タイルは、避けられるなら避ける */
       gem[i] = 0; for (let l = 0; l < N; l++) if ((or[l] === '*' || or[l] === 'C') && Math.abs(xs[i] - laneX(l, N)) < 0.45) gem[i] = gemPull;
     }
     const solid = or.some(o => OBJ[o].solid), out = solid && (or[0] !== '.' || or[N - 1] !== '.');

@@ -15,6 +15,7 @@ export const FLOOR = {
   'n': { name: '遅れ床', hint: '乗る直前まで沈んでいる。見てからでは間に合わないので、場所を覚えて渡る', late: 1 },
   'v': { name: '幻の床', hint: '乗れそうに見えるが、直前に消えて落ちる。かすかに揺れている', ghost: 1 },
   'm': { name: '動く床', hint: '拍ごとに左右へ動き、到達前に定位置へ収まる' },
+  'b': { name: '盲目タイル', hint: '踏むと、しばらくコース全体が真っ暗になる。見えるのは自分のボールだけ。長さは下の「暗闇の長さ」で決める', master: 1 },
 };
 // 置きもの。hw=当たり半幅, lo/hi=当たりの高さ
 export const OBJ = {
@@ -48,9 +49,11 @@ export const EVENTS = {
   mood: { name: '世界の高揚', min: 0, max: 1, def: 1 },
   flash: { name: 'フラッシュ', min: 0, max: 1, def: 1 },
   // ここから下はMASTER譜面だけの演出。制作画面には出さない
-  flip: { name: '反転', min: 0, max: 1, def: 1, master: 1 },   // 1の間、上下がひっくり返り、ボールは天井を走る
+  flip: { name: '反転（天井）', min: 0, max: 1, def: 1, master: 1 },   // 1の間、上下がひっくり返り、ボールは天井を走る
+  swap: { name: '反転（逆操作）', min: 0, max: 1, def: 1, master: 1 }, // 1の間、動かした向きと逆へボールが進む
   fade: { name: '透明化', min: 0, max: 1, def: 1, master: 1 }, // 1の間、ボールが見えなくなる
 };
+export const BLIND = 4; // 盲目タイルの暗闇が続く拍数。譜面ごとに master.blind で変えられる
 export const WORLDS = [
   { id: 'garden', name: 'そらの庭', en: 'SKY GARDEN' },
   { id: 'paper', name: '紙灯りの谷', en: 'PAPER VALLEY' },
@@ -104,7 +107,7 @@ export class Timing {
   rowsPerSec(r = 0) { return 1 / (this.rowToTime(r + 1) - this.rowToTime(r)); }
 }
 
-export const emptyGrid = rows => Array.from({ length: rows }, () => Array(LANES).fill('.'));
+export const emptyGrid = (rows, n = LANES) => Array.from({ length: rows }, () => Array(n).fill('.'));
 export const packGrid = g => g.map(r => r.join('')).join('|');
 export const unpackGrid = (s, valid, n = LANES) => s.split('|').map(r => {
   const a = r.split('').slice(0, n).map(c => valid[c] ? c : '.');

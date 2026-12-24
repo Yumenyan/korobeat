@@ -1,6 +1,6 @@
 // 1プレイの進行: 入力 → 位置 → 判定 → 演出。時間は常に音楽の時計から逆算する。
 // 状態: idle → ready(開始待ち。ボールだけ動かせる) → play → dead / clear
-import { LANES, laneX, FLOOR, OBJ } from '../core/format.js';
+import { LANES, laneX, FLOOR, OBJ, BLIND } from '../core/format.js';
 import { supported, padAt, hitAt, jumpRows, jumpY, airProfile, airWalls, WALL_X, solve, xMax, BALL_R } from '../core/rules.js';
 import { score, strike, pitchAt } from './foley.js';
 const HIT = BALL_R * 0.5;  // 球の半分が重なったら当たり(ルート探索側はもう少し余裕を見ている)
@@ -9,11 +9,12 @@ export class Session {
   constructor({ engine, audio, course, buffer, settings, on = {}, auto = false, menu = false, opt = {} }) {
     Object.assign(this, { e: engine, a: audio, c: course, buf: buffer, set: settings, on, auto, menu, opt }); this.rate = opt.rate || 1; this.N = course.floor[0]?.length || LANES; this.XM = xMax(this.N); this.air = airProfile(course); this.wall = airWalls(course, this.air); this.WX = WALL_X(this.N);
     if (!course.route || course.route.length !== course.rows) { const s = solve(course); course.route = s.route; course.routeY = s.routeY; }
+    this.rev = { flip: [], swap: [] }; for (const e of course.events || []) this.rev[e[1]]?.push(e); this.blindRows = (course.blind || BLIND) * course.timing.sub;
     this.totalGems = 0; for (const r of course.obj) for (const o of r) if (o === '*') this.totalGems++;
     this.cues = menu ? [] : score(course); this.keys = { l: 0, r: 0 }; this.state = 'idle'; this.deaths = 0; this.pauses = 0; this.from = 0; this.safe = 0; this.reset(-course.timing.sub * 4);
   }
   rps() { return this.c.timing.rowsPerSec() * this.rate; }
-  reset(row) { this.row = row; this.x = row < 0 ? 0 : this.c.route[Math.max(0, Math.min(this.c.rows - 1, Math.round(row)))]; this.tx = this.x; this.y = 0; this.jump = null; this.off = 0; this.state = 'idle'; this.vis = true; this.kv = 0; }
+  reset(row) { this.row = row; this.x = row < 0 ? 0 : this.c.route[Math.max(0, Math.min(this.c.rows - 1, Math.round(row)))]; this.tx = this.x; this.y = 0; this.jump = null; this.off = 0; this.state = 'idle'; this.vis = true; this.kv = 0; this.av = null; this.loose = false; this.blindTo = -1; }
   // from: 開始列。途中再開なら get/checks を引き継ぐ。ここではまだ曲は鳴らさない
   prepare(from = null, keep = null) {
     const t = this.c.timing, lead = t.sub * 4, e = this.e; this.from = from ?? 0; this.resumed = from != null; this.reset(this.from); this.row = this.from - (from == null ? lead : lead * 0.75); if (from == null) this.x = this.tx = 0; else this.enter();
@@ -26,6 +27,7 @@ export class Session {
   enter() {
     const c = this.c, n = Math.floor(this.row); if (n < 0) { this.x = this.tx = 0; return; } let j = null;
     for (let r = 0; r <= n && r < c.rows; r++) { if (j && r >= j.r + j.n) j = null; const ch = !j && padAt(c.floor[r], c.route[r]); if (ch) j = { r, n: jumpRows(ch, c.timing.sub), ch }; }
+    for (let r = Math.max(0, n - Math.ceil(this.blindRows)); r < n && r < c.rows; r++) if (!(c.routeY[r] > 0)) this.dim(r, c.route[r]); // 暗闇の途中から始めるなら、暗いまま始める
     this.x = this.tx = c.route[Math.min(c.rows - 1, n)]; this.jump = j; this.y = j ? jumpY(j.ch, Math.min(1, (this.row - j.r) / j.n)) : 0;
   }
   go() { if (this.state !== 'ready') return; this.sound(this.resumed ? 0.5 : 0.02); this.state = 'play'; }
@@ -42,9 +44,19 @@ export class Session {
   }
   sound(fadeIn) { this.a.hush(); this.pre = new Set(); this.pi = Math.max(0, Math.ceil(this.row)); this.ci = this.cues.findIndex(q => q.r >= this.row); if (this.ci < 0) this.ci = this.cues.length; const t = this.c.timing, m = this.c.music, s = t.rowToTime(this.row); if (this.buf) this.a.play(this.buf, s, { gain: m.gain ?? 1, shift: m.audioShift || 0, fadeIn, rate: this.rate }); else { this.a.stop(); this.free = s; } }
   setTarget(x) { const m = this.row < 0 ? this.N / 2 - 0.95 /* 助走路の幅。ここからは絶対に落ちない */ : this.XM; this.tx = Math.max(-m, Math.min(m, x)); }
-  nudge(dx) { this.setTarget(this.tx + dx); }
+  // 反転。flip=天井を走る(画面が上下さかさま) swap=動かした向きと逆へ進む。天井では左右の見え方も入れ替わるので、指とボールの向きがそろうように符号を合わせる
+  turned(k) { let v = 0; for (const e of this.rev[k]) { if (e[0] > this.row) break; v = e[2]; } return v > 0.5; }
+  nudge(dx) { this.setTarget(this.tx + (this.turned('flip') !== this.turned('swap') ? -dx : dx)); }
+  // マウスの位置についていく操作。v=カーソルの指すレーン。反転の境目でボールが急に飛ばないよう、動かした分だけ進め、戻ったあとは動かしながら少しずつカーソルへ寄せる
+  aim(v) {
+    const f = this.turned('flip') ? -1 : 1, w = this.turned('swap'), home = f * v; if (this.av == null) { this.av = v; this.af = f; if (w) this.loose = true; else this.setTarget(home); return; }
+    const d = (v - this.av) * f; this.av = v; if (this.af !== f) { this.af = f; this.loose = true; } if (w) { this.loose = true; return this.setTarget(this.tx - d); } if (!this.loose) return this.setTarget(home);
+    const x = this.tx + d, gap = home - x, s = Math.abs(d) * 0.6; if (Math.abs(gap) <= s) this.loose = false; this.setTarget(Math.abs(gap) <= s ? home : x + Math.sign(gap) * s);
+  }
+  // 盲目タイルを踏んだか
+  dim(r, x) { const f = this.c.floor[r]; if (!this.menu && f && f[Math.round(x - laneX(0, this.N))] === 'b') this.blindTo = Math.max(this.blindTo, r + this.blindRows); }
   move(dt) {
-    const k = this.keys.r - this.keys.l; if (k) { this.kv = Math.min(1, (this.kv || 0.35) + dt * 5); this.setTarget(this.tx + k * dt * 9.5 * this.kv * (this.set.keySpeed ?? 1)); } else this.kv = 0;
+    const k = this.keys.r - this.keys.l; if (k) { this.kv = Math.min(1, (this.kv || 0.35) + dt * 5); this.nudge(k * dt * 9.5 * this.kv * (this.set.keySpeed ?? 1)); } else this.kv = 0;
     this.x += (this.tx - this.x) * (1 - Math.exp(-dt * 30));
     // 空中の外壁。外へ抜けようとしても、壁に沿ってすべるだけ
     if (this.jump && this.wall[Math.max(0, Math.ceil(this.row))]) { const w = this.WX; this.tx = Math.max(-w, Math.min(w, this.tx)); if (Math.abs(this.x) > w) this.x += (Math.sign(this.x) * w - this.x) * (1 - Math.exp(-dt * 26)); }
@@ -63,7 +75,7 @@ export class Session {
   die(kind) {
     if (this.state !== 'play') return;
     if (this.guard > 0 && kind !== 'miss') { this.guard--; this.guarded++; this.safe = this.row + 1.3 * this.rps(); this.off = 0; this.e.burst('check', this.x, this.y + 0.3, -this.row * this.c.tileLen); this.e.shake = 0.6; this.e.kick = 0.6; this.a.guard(); this.on.guard?.(this.guard); return; }
-    this.state = 'dead'; this.deadT = 0; this.deaths++; this.a.hush(); const v = this.set.vibrate && navigator.vibrate;
+    this.state = 'dead'; this.blindTo = -1; this.deadT = 0; this.deaths++; this.a.hush(); const v = this.set.vibrate && navigator.vibrate;
     if (kind === 'fall') { this.fallV = 0; this.a.fall(); this.e.shake = 0.3; } else { this.e.burst('crash', this.x, this.y, -this.row * this.c.tileLen); this.vis = false; this.e.shake = 1; this.e.kick = 0.5; this.a.crash(); }
     if (v) navigator.vibrate(kind === 'fall' ? 50 : [40, 30, 60]); this.a.die(); this.kind = kind;
   }
@@ -84,7 +96,7 @@ export class Session {
   landAt(r) {
     const j = this.jump, z = -r * this.c.tileLen, k = FLOOR[j.ch].jump, fr = r < this.c.rows ? this.c.floor[r] : null; this.jump = null;
     if (this.shielded(r) || supported(fr, this.x)) { this.e.ball.squash(-5 - k * 1.6); if (!padAt(fr, this.x) && !this.menu && !this.pre?.has('l' + r)) this.a.land(); this.e.ripple(this.x, z, 0.7 + k * 0.2); this.e.burst('land', this.x, 0, z); if (k > 1) this.e.kick = Math.max(this.e.kick, 0.25 * k); }
-    if (fr && !this.shielded(r) && !supported(fr, this.x)) { this.row = r; this.y = 0; return this.die('fall'); } if (fr && this.state === 'play') this.pad(r);
+    if (fr && !this.shielded(r) && !supported(fr, this.x)) { this.row = r; this.y = 0; return this.die('fall'); } if (fr && this.state === 'play') { this.dim(r, this.x); this.pad(r); }
   }
   pad(r) {
     const ch = padAt(this.c.floor[r], this.x); if (!ch || this.jump) return; const n = jumpRows(ch, this.c.timing.sub);
@@ -108,8 +120,8 @@ export class Session {
     // 穴の真ん中を通ったら、1マスでも落ちる
     if (!this.jump && !this.shielded(r) && !supported(c.floor[r], x)) { this.row = r; this.y = 0; this.x = x; return this.die('fall'); }
     if (missed && this.opt.perfect && !this.auto) { this.row = r; this.y = y; return this.die('miss'); }
-    if (!this.jump) this.pad(r);
+    if (!this.jump) { this.dim(r, x); this.pad(r); }
   }
-  view() { return { n: this.N, pos: this.row, x: this.x, y: this.y, on: !this.jump && this.state !== 'dead', vis: this.vis, shield: !this.auto && !this.menu && this.state !== 'dead' && this.state !== 'clear' && this.safe > 0 && this.row < this.safe, guard: this.guard > 0 && !this.menu }; }
+  view() { return { blind: this.row < this.blindTo && this.state !== 'clear', swap: !this.menu && this.turned('swap') && this.state !== 'clear', n: this.N, pos: this.row, x: this.x, y: this.y, on: !this.jump && this.state !== 'dead', vis: this.vis, shield: !this.auto && !this.menu && this.state !== 'dead' && this.state !== 'clear' && this.safe > 0 && this.row < this.safe, guard: this.guard > 0 && !this.menu }; }
   result() { return { progress: this.state === 'clear' ? 1 : this.progress(), gems: this.got.size, total: this.totalGems, checks: this.checks.length, checkRow: this.checks.length ? Math.max(...this.checks.map(c => c.r)) : null, kind: this.kind, clear: this.state === 'clear', deaths: this.deaths, combo: this.maxCombo, guarded: this.guarded, resumed: this.resumed, seconds: Math.max(0, (this.row - this.from) / this.rps()), keep: { got: [...this.got], checks: this.checks.map(c => ({ ...c })) } }; }
 }

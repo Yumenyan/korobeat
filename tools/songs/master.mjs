@@ -1,5 +1,5 @@
-// MASTER譜面の下書きを作る: node tools/songs/master.mjs courses/xxx.koro [レーン数=7]  → .draft/xxx.koro
-// 手元のサーバーの画面で __master('/.draft/xxx.koro') と打つと見られる。スタジオ(?lab=1)の「書き出し」からも同じ下書きを作れる
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'; import { basename } from 'node:path'; import { inflate, unpack, pack } from '../../js/core/format.js'; import { chartFor } from '../../js/core/difficulty.js'; import { draftMaster } from '../../js/core/master.js';
-const src = process.argv[2], n = Math.max(7, +process.argv[3] || 7), u = unpack(readFileSync(src)); u.course.master = draftMaster(chartFor(inflate(u.course), 'x'), n); const g = chartFor(inflate(u.course), 'm'); u.course.master.level = g.level;
-mkdirSync('.draft', { recursive: true }); const out = '.draft/' + basename(src); writeFileSync(out, pack(u.course, new Uint8Array(u.audio), u.meta.mime)); console.log(out, n + 'レーン', '詰まり', g.issues.length, 'レベル', g.level);
+// .koro にMASTER譜面を付ける: node tools/songs/master.mjs courses/xxx.koro ねらいのレベル=31 レーン数=7 別の案の番号=1  → .draft/xxx.koro
+// 手元のサーバーの画面で __master('/.draft/xxx.koro') と打つと見られる。公開は運営ツール(運営ツール.cmd)から。
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'; import { basename } from 'node:path'; import { inflate, unpack, pack } from '../../js/core/format.js'; import { chartFor } from '../../js/core/difficulty.js'; import { aimMaster } from '../../js/core/master.js';
+const [, , src, lv, ln, sd] = process.argv, u = unpack(readFileSync(src)), it = aimMaster(inflate({ ...u.course, master: undefined }), { level: +lv || 31, lanes: Math.max(7, +ln || 7), seed: +sd || 1, tries: 160 }); let r; do r = it.next(); while (!r.done); const { bad, at, ...m } = r.value; u.course.master = m;
+const g = chartFor(inflate(u.course), 'm'); mkdirSync('.draft', { recursive: true }); const out = '.draft/' + basename(src); writeFileSync(out, pack(u.course, new Uint8Array(u.audio), u.meta.mime)); console.log(out, m.lanes + 'レーン', 'MASTER', g.level, '通れない所', g.issues.length, '不公平な所', bad, '仕掛け', m.use.join(' '));

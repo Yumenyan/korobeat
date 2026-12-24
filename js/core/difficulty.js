@@ -1,24 +1,30 @@
 // 1つのコースから4段階の譜面を作る。曲の音の強さ(env)と構成(sections)が保存されているので、
 // 追加のデータなしで、いつ誰が作っても同じ譜面になる。NORMALは製作者が作ったものそのまま。
-import { generate, rate, toLevel, levelOf, DEFAULT_PARAMS } from './generator.js'; import { gradeOf } from './grade.js'; import { lightUp } from './puzzle.js'; import { choreograph } from './choreo.js'; import { songBpm, mulberry, unpackGrid, FLOOR, OBJ, EVENTS } from './format.js'; import { solve, supported } from './rules.js';
+import { generate, rate, toLevel, levelOf, DEFAULT_PARAMS } from './generator.js'; import { gradeOf, gradeMaster } from './grade.js'; import { lightUp } from './puzzle.js'; import { choreograph } from './choreo.js'; import { songBpm, mulberry, unpackGrid, FLOOR, OBJ, EVENTS } from './format.js'; import { solve, supported } from './rules.js';
 export const DIFFS = [
   { id: 'e', name: 'EASY', key: '#e', mul: 0.8 }, { id: 'n', name: 'NORMAL', key: '', mul: 1 },
   { id: 'h', name: 'HARD', key: '#h', mul: 1.4 }, { id: 'x', name: 'EXPERT', key: '#x', mul: 1.9 },
 ];
-// MASTER。7レーン以上の幅広い道と、反転・透明化を使う、31以上の難易度。自動では作らず、コースファイルの c.master = { lanes, floor, obj, events } に入れておく。
-// これを持つ曲を公開すると、その曲にだけ5つ目の難易度として現れる(いまは1曲もない)。作るのは制作画面(?lab=1)か tools/songs/master.mjs
+// MASTER。7レーン以上の幅広い道と、反転・透明化を使う、31以上の難易度。作り方は master.js。できた盤面そのものをコースファイルの c.master = { lanes, floor, obj, events } に入れておく。
+// これを持つ曲を公開すると、その曲にだけ5つ目の難易度として現れる。作るのは制作画面の「MASTER譜面」か tools/songs/master.mjs
 export const MASTER = { id: 'm', name: 'MASTER', key: '#m', mul: 2.6 }, MASTER_MIN = 31;
 export const diffById = id => DIFFS.find(d => d.id === id) || (id === 'm' ? MASTER : DIFFS[1]);
 export const diffKey = (id, d) => id + (diffById(d).key || '');
 export const hasMaster = c => !!(c.master?.floor && c.master.lanes >= 7);
 function masterOf(c) {
-  const q = c.master, n = q.lanes, floor = unpackGrid(q.floor, FLOOR, n), obj = unpackGrid(q.obj, OBJ, n), { route, routeY, issues, plan, floatLv, master, ...rest } = c, g = { ...rest, floor, obj, rows: floor.length, events: (q.events || []).filter(e => EVENTS[e[1]]), diff: 'm', lanes: n }, s = solve(g, { speed: 14 });
+  const q = c.master, n = q.lanes, floor = unpackGrid(q.floor, FLOOR, n), obj = unpackGrid(q.obj, OBJ, n), { route, routeY, issues, plan, floatLv, master, ...rest } = c, g = { ...rest, floor, obj, rows: floor.length, events: (q.events || []).filter(e => EVENTS[e[1]]), diff: 'm', lanes: n, blind: q.blind || 0 }, s = solve(g, { speed: 14 });
   g.route = s.route; g.routeY = s.routeY; g.issues = s.issues; g.level = masterLevel(g); return g;
 }
-// 反転・透明化で走る長さと、道の広さを上乗せする
-export function masterLevel(g) { const on = { flip: 0, fade: 0 }, now = { flip: 0, fade: 0 }; let i = 0; const ev = g.events; for (let r = 0; r < g.rows; r++) { while (i < ev.length && ev[i][0] <= r) { if (ev[i][1] in now) now[ev[i][1]] = ev[i][2]; i++; } on.flip += now.flip / g.rows; on.fade += now.fade / g.rows; } const G = g.grade = gradeOf(g); return Math.max(MASTER_MIN, Math.min(MAXLV.m, Math.round(G.level + Math.min(1.5, on.flip * 4) + Math.min(2, on.fade * 6) + (g.floor[0].length - 5) * 0.3))); }
+// 測り方は grade.js の gradeMaster。反転・暗闇の重さも込み
+export function masterLevel(g) { const G = g.grade = gradeMaster(g); return Math.max(MASTER_MIN, Math.min(MAXLV.m, Math.round(G.level))); }
+// 改定表。譜面はそのままに、表示するレベルだけを動かす。[測った値, 表示する値] を小さい順に並べ、間は直線でつなぐ(空なら測った値のまま)。
+// 例: x: [[1, 1], [24, 22], [30, 27]] とすると、EXPERTの30は27、24は22になる。譜面作りは「測った値」だけを見ているので、ここを書き換えても譜面は1マスも変わらない。
+// 書き換える前に node tools/revise.mjs で、何曲がどう動くかを確かめられる。書き換えたら node tools/build-index.mjs
+export const REVISE = { e: [], n: [], h: [], x: [], m: [] };
+export function shown(v, d, T = REVISE[d]) { if (!T?.length) return v; let i = 0; while (i < T.length - 2 && v > T[i + 1][0]) i++; const [a, p] = T[i], [b, q] = T[i + 1] || T[i]; return Math.max(1, Math.round(b === a ? v + p - a : p + (v - a) / (b - a) * (q - p))); }
+export const levelFor = (c, d) => shown(chartFor(c, d).level ?? 1, d); // 画面に出すレベルは必ずここか shown() を通す
 export const diffIx = id => 'enhxm'.indexOf(id), diffsOf = m => m?.ms ? [...DIFFS, MASTER] : DIFFS; // 曲の一覧情報から、選べる難易度を出す
-export const SCALE = 34, MAXLV = { m: 40 }; // m=MASTER(準備中)は31以上 // レベルの測り方の版
+export const SCALE = 34, MAXLV = { m: 40 }; // m=MASTERは31以上 // レベルの測り方の版
 const lim = v => Math.max(0, Math.min(1, v));
 // EASY は散歩道: 広い床、1マスずつのゆったりした動き、動かない物だけ
 function shape(p, k) { return { ...p, kind: 'stroll', level: Math.max(-3, Math.min(p.level * 0.45, 1.2) - k * 0.6), obstacles: p.obstacles * Math.max(0.1, 0.55 - k * 0.1), narrow: p.narrow * Math.max(0, 0.3 - k * 0.1), moving: 0, jumps: p.jumps * 0.7 }; }

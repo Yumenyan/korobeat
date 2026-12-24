@@ -9,7 +9,7 @@ import { BEAMS } from './beams.js'; import { CARRIERS } from './carriers.js'; im
 const m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), p = new T.Vector3(), s = new T.Vector3(), col = new T.Color();
 const cl = v => v < 0 ? 0 : v > 1 ? 1 : v, ss = v => (v = cl(v), v * v * (3 - 2 * v)), back = v => { v = cl(v) - 1; return 1 + 2.7 * v * v * v + 1.7 * v * v; }, frac = v => v - Math.floor(v);
 const h = (r, l) => frac(Math.sin(r * 12.9898 + l * 78.233) * 43758.5453);
-const KIND = { '#': 0, '+': 1, j: 2, J: 3, K: 4, c: 5, r: 6, m: 7, n: 6, v: 0 };
+const KIND = { '#': 0, '+': 1, j: 2, J: 3, K: 4, c: 5, r: 6, m: 7, n: 6, v: 0, b: 9 };
 export const VIEW = 58, BACK = 9;
 
 function tileMaterial(def) {
@@ -27,6 +27,7 @@ function tileMaterial(def) {
         if (k == 6.) { emi += acc*(1.-top)*.35 + acc*top*(1.-smoothstep(.02,.05,abs(ed-.42)))*.7; }
         if (k == 7.) { float a = abs(abs(P.x)-.27-abs(P.y)*-.5); emi += ${rgb(def.pads[1])}*top*(1.-smoothstep(.03,.07,a))*step(abs(P.y),.17)*step(.16,abs(P.x))*(1.1+uBeat); }
         if (k == 8.) { vec3 dc = ${rgb(def.danger)}; float st = smoothstep(.42,.5,abs(fract((P.x+P.y)*3.-uTime*.5)-.5)*2.); emi += dc*top*((1.-smoothstep(.02,.06,abs(ed-.41)))*1.1 + st*.22*(1.-smoothstep(.38,.42,ed)))*(.7+uBeat*.6); }
+        if (k == 9.) { c *= .05; ro = .35; vec2 z = vec2(P.x, abs(P.y)); float e1 = length(z+vec2(0.,.22))-.42, ln = (1.-smoothstep(.015,.045,abs(e1)))*step(abs(P.x),.36), pu = 1.-smoothstep(.07,.1,length(P)); emi = vec3(.72,.5,1.)*top*(ln*1.5 + pu*1.7 + (1.-smoothstep(.02,.05,abs(ed-.44)))*.9)*(.8+uBeat*.5); }
         for (int i=0;i<3;i++) { float d = distance(vWp.xz, uRip[i].xy), R = uRip[i].z*9.; emi += acc*uRip[i].w*exp(-uRip[i].z*2.6)*exp(-(d-R)*(d-R)*2.56)*top*1.6; }
         float bd = distance(vWp.xz, uBall.xz), bh = max(uBall.y, 0.); emi += acc*uBall.w*top*exp(-bd*bd*1.6)*.28/(1.+bh*2.); c *= 1.-top*.62*exp(-bd*bd*(9./(1.+bh*2.)))/(1.+bh*3.);
         c = mix(c, c*1.25+acc*.05, gl*.3); diffuseColor.rgb = c; gRough = ro; gEmi = emi + acc*vI.w*top; }`)
@@ -44,7 +45,7 @@ export class Track {
     sk.A ??= (WALLS[def.id] || WALLS.garden)(); Object.assign(sk, BEAMS(def)); sk.base ??= kit(k => k.cyl(0.34, 0.4, 0.05, 20, { c: def.accent, g: 0.5, p: [0, 0.025, 0] })); sk.halo ??= kit(k => k.tor(0.4, 0.022, 6, 36, { c: '#ffffff', g: 1, r: [Math.PI / 2, 0, 0] })); sk.goal ??= kit(k => k.tor(6.6, 0.26, 10, 72, { c: def.accent, g: 1.1 }).tor(7.2, 0.08, 6, 72, { c: '#ffffff', g: 1 })); sk.Q ??= (CARRIERS[def.id] || CARRIERS.garden)();
     // 門は、くぐり口の上端がカメラの目線より上に来る大きさまで広げる。目線より上にある物は、先の床に決して重ならない
     { const a = sk.G.attributes.position; let lo = 99; for (let i = 0; i < a.count; i++) if (Math.abs(a.getX(i)) < 2.2 && a.getY(i) > 1.2) lo = Math.min(lo, a.getY(i)); this.gs = Math.max(1, 6.3 / lo); sk.G.scale(this.gs, this.gs, this.gs); }
-    for (const k in sk) { const max = { G: 24, goal: 2, C: 4, P: 300, H: 260, A: 640, R: 260, base: 520, L: 460, l: 420, F: 200, E: 200 }[k] ?? 170, im = new T.InstancedMesh(sk[k], mat, max); im.castShadow = quality > 0 && !['halo', 'base', 'gem', 'L', 'l', 'E', 'mark'].includes(k); im.receiveShadow = quality > 1; im.instanceColor = new T.InstancedBufferAttribute(new Float32Array(max * 3).fill(1), 3); im.instanceMatrix.setUsage(T.DynamicDrawUsage); this.im[k] = im; this._add(im); }
+    for (const k in sk) { const max = { G: 24, goal: 2, C: 4, P: 300, H: 260, A: 640, R: 260, base: 520, L: 460, l: 420, F: 200, E: 200 }[k] ?? 170, im = new T.InstancedMesh(sk[k], mat, max); im.castShadow = quality > 0 && !['halo', 'base', 'gem', 'L', 'l', 'E', 'mark', 'turn', 'roll'].includes(k); im.receiveShadow = quality > 1; im.instanceColor = new T.InstancedBufferAttribute(new Float32Array(max * 3).fill(1), 3); im.instanceMatrix.setUsage(T.DynamicDrawUsage); this.im[k] = im; this._add(im); }
     if (course) this.setCourse(course);
   }
   _add(m) { m.frustumCulled = false; this.g.add(m); }
@@ -103,6 +104,9 @@ export class Track {
         }
       }
     }
+    // 反転が切り替わる列の合図。入る時は明るく、戻る時は暗く、列の全部の床に出す
+    if (opts.events && !flat) for (const [k, g] of [['swap', 'turn'], ['flip', 'roll']]) for (const e of opts.events[k] || []) { const r = e[0], da = r - pos; if (da < -1 || da > view - 14 || r >= c.rows) continue; const y = 0.05 + this.air[r], on = e[2] > 0.5; for (let l = 0; l < W; l++) if (c.floor[r][l] !== '.' || y > 0.06) this.put(g, laneX(l, W), y, -r * L, 1.15, 1, 1.15, 0, 0, 0, (on ? 1.2 : 0.45) + sig.beat * 0.5); for (const s of [-1, 1]) this.put(g, s * (W / 2 + 0.9), 0.7, -r * L, 2, 2, 2, Math.PI / 2, 0, 0, (on ? 1.3 : 0.5) + sig.beat * 0.5); }
+    if (opts.swap > 0.02 && ball.vis) this.put('turn', ball.x, ball.y + 1.05, -pos * L, 0.95 * opts.swap, 1, 0.95 * opts.swap, 0.75, 0, 0, 1.2 + sig.beat * 0.4);
     const gz = -(c.rows + 6) * L; if (c.rows + 6 - pos < view) { this.put('goal', 0, 2.8, gz, 1, 1, 1, 0, 0, t * 0.4, 1.2 + sig.beat); this.put('goal', 0, 2.8, gz - 0.5, 0.86, 0.86, 1, 0, 0, -t * 0.6, 0.7); }
     this.tiles.count = n; send(this.tiles.instanceMatrix, n); send(this.tiles.instanceColor, n); send(this.aI, n);
     for (const k in this.im) { const i = this.im[k]; i.visible = i.count > 0; send(i.instanceMatrix, i.count); send(i.instanceColor, i.count); }

@@ -5,7 +5,7 @@
 // どの型も、左右・仕掛けの種類・刻み・長さ・片側か両側かが曲と世界で変わるので、同じ型でも同じ姿にはなりにくい。
 // 約束: 本当の通り道(path)には、当たる物を絶対に置かない。だから覚えれば必ず解ける
 import { LANES, FLOOR, OBJ } from './format.js';
-const N = LANES;
+let N = LANES; // dress() の頭で、その譜面のレーン数にする
 // q: s=動き始め t=着く列 end=次の動きの前 from,to,dir / v: a,b,c=0〜1の乱数 k=仕掛け cad=刻み two=両側か
 const adj = (q, r) => { const p = q.path[r]; return [p.lo - 1, p.hi + 1]; };
 export const SKILL = {
@@ -79,7 +79,7 @@ const cool = used => { for (const k in used) used[k] *= 0.9; };
 
 // g={floor,obj} に配置を着せる。know=研究配置の濃さ(0〜1) skill=腕前の配置の濃さ(0〜1) wide=両側を塞ぐ割合
 export function dress(g, { path, notes, jumps, rows, rps, sub, bar, half, kit, rng, rngAt, know, knowAt, skillAt, wideAt }) {
-  const { floor, obj } = g, uS = {}, uK = {}, uL = {}, uA = {}, used = {}, inR = r => r >= 0 && r < rows - 3, busy = r => path[r].air || floor[r].some(c => FLOOR[c].jump), sec = v => Math.max(1, Math.round(v * rps));
+  N = g.floor[0].length; const { floor, obj } = g, uS = {}, uK = {}, uL = {}, uA = {}, used = {}, inR = r => r >= 0 && r < rows - 3, busy = r => path[r].air || floor[r].some(c => FLOOR[c].jump), sec = v => Math.max(1, Math.round(v * rps));
   const base = { path, floor, obj, kit, sec,
     real: (r, l) => l >= path[r].lo && l <= path[r].hi,
     each(a, b, f) { for (let r = Math.max(0, a); r < b && inR(r); r++) if (!busy(r)) f(r); },
@@ -116,7 +116,7 @@ export function dress(g, { path, notes, jumps, rows, rps, sub, bar, half, kit, r
 
 // EASY と NORMAL の光線。通り道から離れた所に置き、道しるべと見せ場にする。near=道からどれだけ離すか(マス)
 export function lightUp(c, { near, seed, rngOf, every }) {
-  const sub = c.timing.sub, bar = sub * c.timing.bpb, R = c.rows, rps = c.timing.rowsPerSec(0), rt = c.route, ry = c.routeY, clear = (r, l, d) => { const x = l - 2; for (let k = -1; k <= 1; k++) if (Math.abs((rt[r + k] ?? rt[r]) - x) < d) return false; return true; }, can = (r, l) => c.obj[r][l] === '.' && !FLOOR[c.floor[r][l]].jump; let n = 0;
+  N = LANES; const sub = c.timing.sub, bar = sub * c.timing.bpb, R = c.rows, rps = c.timing.rowsPerSec(0), rt = c.route, ry = c.routeY, clear = (r, l, d) => { const x = l - 2; for (let k = -1; k <= 1; k++) if (Math.abs((rt[r + k] ?? rt[r]) - x) < d) return false; return true; }, can = (r, l) => c.obj[r][l] === '.' && !FLOOR[c.floor[r][l]].jump; let n = 0;
   const secs = c.sections, at = r => { let s = secs[0]; for (const q of secs) if (q.bar * bar <= r) s = q; return s; };
   for (let u = bar; u < R - bar; u += bar * every) { const s = at(u), z = rngOf(seed * 131 + s.label.charCodeAt(0) * 17 + ((u / bar - s.bar) % 4) * 7), kind = z(), len = Math.max(2, Math.round(bar * (0.5 + z() * 0.5) * (0.6 + s.energy * 0.6)));
     if (kind < 0.62) { // 縦の光線。1レーンを選び、近づきすぎる所で切る

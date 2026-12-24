@@ -1,9 +1,10 @@
 // タイル・仕掛けの2D記号(タイムラインとパレット共通)
-export const FC = { '#': '#e9e4d6', '+': '#ffcf45', j: '#38d0c0', J: '#ff7fa8', K: '#ff9d2e', c: '#c99a72', r: '#a9b8ff', m: '#8fd3ff', n: '#7c8ee0', v: '#5b5578' };
-export const EVC = { curve: '#6fd0ff', hill: '#9be36b', tilt: '#ffb35c', zoom: '#c79bff', mood: '#ff7fa8', flash: '#ffe14a' };
+export const FC = { '#': '#e9e4d6', '+': '#ffcf45', j: '#38d0c0', J: '#ff7fa8', K: '#ff9d2e', c: '#c99a72', r: '#a9b8ff', m: '#8fd3ff', n: '#7c8ee0', v: '#5b5578', b: '#1b1430' };
+export const EVC = { curve: '#6fd0ff', hill: '#9be36b', tilt: '#ffb35c', zoom: '#c79bff', mood: '#ff7fa8', flash: '#ffe14a', flip: '#7fe9ff', swap: '#ff4fc4', fade: '#ffffff' };
 export function drawFloor(x, ch, X, Y, W, H) {
   if (ch === '.') return; x.fillStyle = FC[ch]; const g = Math.min(1.5, W * 0.06); x.beginPath(); x.roundRect(X + g, Y + g, W - g * 2, H - g * 2, Math.min(4, W * 0.18)); x.fill(); if (W < 11) return; x.strokeStyle = x.fillStyle = 'rgba(20,24,40,.78)'; x.lineWidth = Math.max(1.4, W * 0.075); x.lineCap = x.lineJoin = 'round'; const cx = X + W / 2, cy = Y + H / 2, s = Math.min(W, H) * 0.24; x.beginPath();
   if (ch === 'j' || ch === 'J' || ch === 'K') { const n = { j: 1, J: 2, K: 3 }[ch]; for (let i = 0; i < n; i++) { const o = (i - (n - 1) / 2) * s * 0.8; x.moveTo(cx - s * 0.5 + o, cy - s); x.lineTo(cx + s * 0.4 + o, cy); x.lineTo(cx - s * 0.5 + o, cy + s); } x.stroke(); }
+  else if (ch === 'b') { x.strokeStyle = x.fillStyle = '#c9a6ff'; x.ellipse(cx, cy, s * 1.25, s * 0.7, 0, 0, 7); x.stroke(); x.beginPath(); x.arc(cx, cy, s * 0.32, 0, 7); x.fill(); }
   else if (ch === 'c') { x.moveTo(cx - s, cy - s); x.lineTo(cx - s * 0.1, cy - s * 0.2); x.lineTo(cx - s * 0.4, cy + s * 0.4); x.lineTo(cx + s, cy + s); x.stroke(); } else if (ch === 'r') { x.setLineDash([3, 3]); x.strokeRect(cx - s, cy - s, s * 2, s * 2); x.setLineDash([]); } else if (ch === 'm') { x.moveTo(cx, cy - s * 1.3); x.lineTo(cx, cy + s * 1.3); x.moveTo(cx - s * 0.5, cy - s * 0.7); x.lineTo(cx, cy - s * 1.3); x.lineTo(cx + s * 0.5, cy - s * 0.7); x.moveTo(cx - s * 0.5, cy + s * 0.7); x.lineTo(cx, cy + s * 1.3); x.lineTo(cx + s * 0.5, cy + s * 0.7); x.stroke(); }
 }
 export function drawObj(x, o, X, Y, W, H) {
