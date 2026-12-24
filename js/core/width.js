@@ -5,7 +5,7 @@ const HIT = BALL_R * 0.5;
 export function lanesOf(c) {
   const f = fold(c), R = c.rows, N = c.floor[0].length, rt = c.route, ry = c.routeY, air = airProfile(c), wall = airWalls(c, air), WX = WALL_X(N), E = laneX(N - 1, N), lo = new Float32Array(R), hi = new Float32Array(R), at = (r, x) => c.floor[r][Math.round(x - laneX(0, N))];
   for (let r = 0; r < R; r++) {
-    const y = ry[r], ob = f.obj[r], fl = f.floor[r], x0 = rt[r], pad = y > 0 ? 0 : padAt(fl, x0), dim = at(r, x0) === 'b', gems = []; for (let l = 0; l < N; l++) if (c.obj[r][l] === '*' && Math.abs(x0 - laneX(l, N)) < 0.6 && Math.abs(air[r] - y) < 1.1) gems.push(laneX(l, N));
+    const y = ry[r], ob = f.obj[r], fl = f.floor[r], x0 = rt[r], pad = y > 0 ? 0 : padAt(fl, x0), dim = at(r, x0) === 'b', gems = []; for (let l = 0; l < N; l++) if (c.obj[r][l] === '*' && Math.abs(x0 - laneX(l, N)) < 0.67 && Math.abs(air[r] - y) < 1.1) gems.push(laneX(l, N));
     const gap = hitAt(ob, x0, y, HIT + 0.17) < 0 ? 0.17 : 0.09; /* 余裕がある所では、球が見た目にも触れない所まで離れる */ const ok = x => { if (Math.abs(x) > N / 2 - 0.02 || (y > 0 && wall[r] && Math.abs(x) > WX)) return false; if (!(y > 0) && (!supported(fl, x, -0.04) || padAt(fl, x) !== pad)) return false; if ((at(r, x) === 'b') !== dim) return false; const e = Math.abs(x) > E ? Math.sign(x) * E : x; return hitAt(ob, x, y, HIT + gap) < 0 && (e === x || hitAt(ob, e, y, 0.05) < 0) && !ringMiss(ob, x) && gems.every(g => Math.abs(x - g) < 0.48); };
     let a = x0, b = x0; while (a > x0 - N && ok(a - 0.05)) a -= 0.05; while (b < x0 + N && ok(b + 0.05)) b += 0.05; lo[r] = a; hi[r] = b;
   }
@@ -21,5 +21,7 @@ export function slides(c) {
   }
   const at = []; let t = 0; for (const s of S) { at.push(t); t += s.n; } const top = Math.max(2, Math.round(rps * 3)); let peak = 0; for (let i = 0, j = 0; i < at.length; i++) { while (at[i] - at[j] > top) j++; peak = Math.max(peak, i - j + 1); }
   let w = 0, k = 0; for (let i = 2; i < S.length; i++) { const d = Math.abs(S[i].n - S[i - 2].n) / Math.max(S[i].n, S[i - 2].n), v = Math.min(1, Math.abs(S[i].v - S[i - 2].v) / 8); w += (d + v) / 2; k++; }
-  return { count: S.length, turns: S.length / (R / rps), peak: peak / 3, wild: k ? w / k : 0 };
+  // 空中避け: 通れる幅の中をいちばん動かずに進む線を引き、跳んでいる間に動かされる量(sweep マス/秒)と、すぐ反対へ切り返す回数(dodge 回/秒)を数える
+  let sweep = 0, dodge = 0, was = 0, wt = -99, x = c.route[0]; for (let r = 0; r < R;) { let a = lo[r], b = hi[r], q = r + 1; while (q < R && Math.min(b, hi[q]) >= Math.max(a, lo[q])) { a = Math.max(a, lo[q]); b = Math.min(b, hi[q]); q++; } const to = Math.max(a, Math.min(b, x)), d = to - x; if (r && Math.abs(d) > 0.15) { if (c.routeY[r] > 0 || c.routeY[r - 1] > 0) { sweep += Math.abs(d); if (d * was < 0 && (r - wt) / rps < 0.7) dodge++; } was = d; wt = r; } x = to; r = q; }
+  return { sweep: sweep / (R / rps), dodge: dodge / (R / rps), count: S.length, turns: S.length / (R / rps), peak: peak / 3, wild: k ? w / k : 0 };
 }

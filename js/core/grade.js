@@ -27,14 +27,18 @@ export function measure(c, F = null) {
 const WT = { exact: [0.5888, 3.386], move: [0.2905, 3.053], fine: [0.1398, 4.005], study: [0.1137, 1.117], sight: [0.324, 1.217], long: [0.0354, 1.421] };
 const MAP = [[-3.2, 6], [-1.863, 11], [-0.963, 14], [-0.742, 15], [-0.406, 17.875], [-0.135, 19.5], [0.368, 22], [0.701, 24], [1.018, 27], [1.16, 29.5], [1.3, 29.7], [3.3, 34]];
 export function gradeOf(c) { const m = measure(c); let z = 0; for (const k in WT) z += (m[k] - WT[k][1]) * WT[k][0]; let i = 0; while (i < MAP.length - 2 && z > MAP[i + 1][0]) i++; const [a, u] = MAP[i], [b, v] = MAP[i + 1]; return { level: Math.max(1, u + (z - a) / (b - a) * (v - u)), z, ...m }; }
-// EXPERTの本当の強さ。gradeOf の目盛りは30の手前で詰まっていて、桁違いの譜面も、短くて素直な譜面も、同じ30に見えていた。
+// HARDとEXPERTの本当の強さ。gradeOf の目盛りだけでは、桁違いの譜面も、短くて素直な譜面も、同じ数字に見えてしまう。
 //  risk : そこそこ上手な人が1曲で失敗しそうな回数。同じくらいの譜面よりずっと多いもの(長い曲に多い)は上げる
 //  turns: 滑らせ続けるだけでは通れず、向きや速さを変えさせられる回数。素直な配置は少なく、その分だけ下げる(width.js の slides)
-//  短さ : 25秒より短い曲は、覚えることも集中を保つ時間も少ないので下げる
+//  air  : 空中で大きく動かされ、不規則に切り返させられる度合い。これが濃い譜面は、短くても難しい
+//  短さ : 25秒より短い曲は、覚えることも集中を保つ時間も少ないので下げる。ただし空中避けが濃いほど下げない
+//  世界 : 光が多く、仕掛けが背景にまぎれやすい世界は少し上げる
 // 譜面作りは gradeOf だけを見るので、ここを変えても譜面は変わらない
-export function realOf(G, c) {
-  const r = Math.log2(G.risk + 0.5) - (0.84 + 0.99 * Math.min(G.z, 1.3)), base = (G.z > 1.16 ? 29.5 + (G.z - 1.16) * 5.5 : G.level) + (r > 0.35 ? (r - 0.35) * 1.05 : 0), k = Math.max(0.3, Math.min(1, (base - 14) / 14));
-  const s = slides(c), flow = Math.log2(s.turns * Math.min(1, 0.6 + 0.8 * s.wild) / (2 + (Math.min(30, base) - 20) * 0.07)), v = base + k * ((flow < 0 ? 6 : 1.5) * Math.max(-0.8, Math.min(0.6, flow + (flow < 0 ? 0.08 : 0))) - 3.6 * Math.max(0, Math.log2(25 / Math.max(6, G.sec))));
+const DAZZLE = { neon: 0.4 };
+export function realOf(G, c, d = 'x') {
+  const X = d === 'x', r = Math.log2(G.risk + 0.5) - (0.84 + 0.99 * Math.min(G.z, 1.3)), base = (G.z > 1.16 ? 29.5 + (G.z - 1.16) * 4.6 : G.level) + (r > 0.35 ? (r - 0.35) * 1.05 : 0), k = Math.max(0.3, Math.min(1, (base - 14) / 14)), cut = (v, a, b) => Math.max(a, Math.min(b, v));
+  const s = slides(c), flow = Math.log2(s.turns * Math.min(1, 0.6 + 0.8 * s.wild) / (2 + (Math.min(30, base) - 20) * 0.07)), air = s.sweep / 2.6 + s.dodge / 1.62, mid = X ? 1.1 : 0.6;
+  const v = base + k * ((flow < 0 ? 6 : 1) * cut(flow + (flow < 0 ? 0.08 : 0), -0.8, 0.6) + cut(air - mid, X ? -0.5 : -0.2, 0.8) - 3.6 * cut((mid + 0.4 - air) / 0.8, 0.1, 1) * Math.max(0, Math.log2(25 / Math.max(6, G.sec)))) + (DAZZLE[c.world] || 0);
   return v > 32 ? 32 + (v - 32) * 0.62 : v;
 }
 // MASTERの体感レベル。EXPERTと同じ物差し(z)を、上へまっすぐ延ばす。EXPERTで一番難しい譜面が z=2.16 なので、そのはっきり上を31とする。

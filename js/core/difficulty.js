@@ -45,7 +45,7 @@ export function leaps(g) { let n = 0; for (let r = 1; r < g.rows; r++) { if (g.r
 export function tune(c, tries = 60) { for (const _ of tuning(c, tries)) void _; return c; }
 export function* tuning(c, tries = 60) {
   c.fit = {}; const N = chartFor(c, 'n'); void N;
-  for (const d of ['h', 'x']) { const goal = Math.min(d === 'x' && c.aim ? MAXLV.x : 30, d === 'x' ? Math.max(target(c, d), chartFor(c, 'h').level + 4) : Math.max(target(c, d), (c.level || 1) + 2)), lvOf = g => { const G = gradeOf(g); return d === 'x' ? realOf(G, g) : G.level; }, trick = d === 'x' ? lim((goal - 18) / 11) : 0, seed = (c.params?.seed || 1) * 31 + (d === 'x' ? 303 : 202); let p = d === 'x' ? lim((goal - 17) / 13) : lim((goal - 9) / 11), best = null, m = 0;
+  for (const d of ['h', 'x']) { const goal = Math.min(d === 'x' && c.aim ? MAXLV.x : 30, d === 'x' ? Math.max(target(c, d), rawOf(chartFor(c, 'h')) + 4) : Math.max(target(c, d), (c.level || 1) + 2)), lvOf = g => { const G = gradeOf(g); return realOf(G, g, d); }, trick = d === 'x' ? lim((goal - 18) / 11) : 0, seed = (c.params?.seed || 1) * 31 + (d === 'x' ? 303 : 202); let p = d === 'x' ? lim((goal - 17) / 13) : lim((goal - 9) / 11), best = null, m = 0;
     for (let i = 0; i < tries; i++) { const q = Math.max(-0.45, Math.min(1.6, p + ((i * 0.618) % 1 - 0.5) * (i < 8 ? 0.35 : 0.9) + m)), sd = seed + (i % 12) * 13, g = choreograph(c, { d, power: q, trick, seed: sd }), e = lvOf(g) - goal, s = Math.abs(e) + (g.issues.length + leaps(g)) * 9; m = Math.max(-0.5, Math.min(0.6, m - e * 0.03)); if (!best || s < best.s) best = { s, at: [Math.round(q * 1000) / 1000, sd] }; if (s < 0.45) break; yield d; }
     c.fit[d] = best.at; }
   yield 'e'; c.fit.e = easy(c, 1).at; charts(c).e = null; return c;
@@ -61,12 +61,13 @@ const cache = new WeakMap();
 export function charts(c) { // {e,n,h,x}: 必要になった段階だけ作る
   let m = cache.get(c); if (!m) cache.set(c, m = { n: c }); return m;
 }
+const rawOf = g => g.raw ?? g.level;
 export function chartFor(c, d = 'n') {
   if (c.scale !== SCALE && c.floor?.length) { c.level = rate(c); c.scale = SCALE; } // 古い測り方のデータ
   const m = charts(c); if (m[d]) return m[d]; if (d === 'm') return m.m = hasMaster(c) ? masterOf(c) : chartFor(c, 'x'); if (!c.env?.low?.length || !c.sections?.length) return c;
   c.floatLv ??= rate(c, true); if (d === 'e') return m.e = easy(c);
   // HARD と EXPERT は、曲から動きを振り付けて作る。目標のレベルに近づくまで、激しさを変えて作り直す
-  const goal = Math.min(30, d === 'x' ? Math.max(target(c, d), chartFor(c, 'h').level + 4) : target(c, d)), trick = d === 'x' ? lim((goal - 18) / 11) : 0, seed = (c.params?.seed || 1) * 31 + (d === 'x' ? 303 : 202); let best = null, p = d === 'x' ? lim((goal - 17) / 13) : lim((goal - 9) / 11), step = 0.3, was = 0;
+  const goal = Math.min(30, d === 'x' ? Math.max(target(c, d), rawOf(chartFor(c, 'h')) + 4) : target(c, d)), trick = d === 'x' ? lim((goal - 18) / 11) : 0, seed = (c.params?.seed || 1) * 31 + (d === 'x' ? 303 : 202); let best = null, p = d === 'x' ? lim((goal - 17) / 13) : lim((goal - 9) / 11), step = 0.3, was = 0;
   // 第2世代の譜面は、体感レベル(grade.js)そのものを目標に合わせる。それより前の曲は、同じ譜面が出るよう従来の測り方で作り、表示するレベルだけを新しく測る
   // 登録のときに探し当てた作り方(fit)があれば、それで1回で作る
   if ((c.gen || 1) >= 2) { for (const [q, sd] of c.fit?.[d] ? [c.fit[d]] : search2(p, seed, 9)) { const g = choreograph(c, { d, power: q, trick, seed: sd }), G = gradeOf(g), e = G.level - goal, s = Math.abs(e) + g.issues.length * 9; if (!best || s < best.s) best = { g, s, G, at: [q, sd] }; if (s < 0.6) break; }
@@ -74,7 +75,7 @@ export function chartFor(c, d = 'n') {
     const g = choreograph(c, { d, power: p, trick, seed: seed + (it >> 2) * 13 }), v = g.floatLv = rate(g, true), e = levelOf(v) - goal, s = Math.abs(e) + g.issues.length * 9; if (!best || s < best.s) best = { g, s }; if (s < 0.6) break;
     const dir = e > 0 ? -1 : 1; if (was && dir !== was) step *= 0.55; was = dir; p = Math.max(-0.4, Math.min(1.5, p + dir * step)); if (it % 4 === 3) { step = 0.2; was = 0; }
   }
-  const g = best.g; if (best.at) g.at = best.at; if (g.issues.length) return m[d] = c; const G = best.G || gradeOf(g); g.grade = G; g.level = d === 'x' ? Math.min(MAXLV.x, Math.max(chartFor(c, 'h').level + 1, Math.round(realOf(G, g)))) : Math.min(30, Math.max((c.level || 1) + 1, Math.round(G.level))); return m[d] = g;
+  const g = best.g; if (best.at) g.at = best.at; if (g.issues.length) return m[d] = c; const G = best.G || gradeOf(g); g.grade = G; g.raw = Math.min(30, Math.max((c.level || 1) + 1, Math.round(G.level))); /* 譜面作りの目標に使う、見直す前の値 */ g.level = Math.min(MAXLV.x, Math.max((d === 'x' ? chartFor(c, 'h').level : c.level || 1) + 1, Math.round(realOf(G, g, d)))); return m[d] = g;
 }
 function easy(c, wide) {
   const base = c.floatLv, p = { ...DEFAULT_PARAMS, ...c.params }, top = Math.min(0.95, base * 0.72), g2 = (c.gen || 1) >= 2, goal = g2 ? Math.min(target(c, 'e'), Math.max(1, (c.level || 1) - 2)) : 0; let best = null;
