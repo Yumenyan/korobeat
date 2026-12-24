@@ -29,6 +29,12 @@ export const OBJ = {
   'S': { name: '振り子', hint: '2拍周期で揺れ、到達時にこのレーンへ来る', hw: 0.38, lo: 0, hi: 9, solid: 1 },
   'O': { name: 'ローラー', hint: '前から転がってくる', hw: 0.4, lo: 0, hi: 1.0, solid: 1 },
   'A': { name: '浮き壁', hint: '跳んでいる高さに浮かぶ。空中でも左右に避けないと当たる', hw: 0.42, lo: 0, hi: 9, solid: 1 },
+  'L': { name: 'レーザー', hint: 'レーンに沿って走る光線。細い予告の線が、到達の前に太くなって光る。縦に続けて置くと1本につながる', hw: 0.34, lo: 0, hi: 9, solid: 1 },
+  'l': { name: '横レーザー', hint: '道を横切る低い光線。切れ目を通るか、ジャンプで越える。横に並べると1本につながる', hw: 0.46, lo: 0.2, hi: 0.72, solid: 1 },
+  'E': { name: 'すれ違い弾', hint: '反対側から斜めに飛んできて、到達時にこのレーンを通る', hw: 0.36, lo: 0, hi: 1.1, solid: 1 },
+  'F': { name: '落下石', hint: '影が出たあと、1拍前に空から落ちてきて道をふさぐ', hw: 0.38, lo: 0, hi: 1.5, solid: 1 },
+  'Z': { name: '隠れ壁', hint: '直前まで見えない壁。床にかすかな印だけがある。場所を覚えて避ける', hw: 0.4, lo: 0, hi: 1.7, solid: 1, hide: 1 },
+  'z': { name: '見せかけの壁', hint: '壁に見えるが、直前に消えて通れる。かすかに揺れている', fake: 1 },
   'B': { name: '低い柵', hint: 'ジャンプで飛び越える', hw: 0.5, lo: 0, hi: 0.5, solid: 1 },
   'G': { name: 'ゲート', hint: 'くぐると光る門。中央レーンに置く。当たらない' },
   'T': { name: '大柱', hint: '両脇から巨大な柱が拍に合わせて突き上がる。列ならどこに置いても同じ。当たらない' },
@@ -41,6 +47,9 @@ export const EVENTS = {
   zoom: { name: 'カメラ距離', min: -1, max: 1, def: 0.4 },
   mood: { name: '世界の高揚', min: 0, max: 1, def: 1 },
   flash: { name: 'フラッシュ', min: 0, max: 1, def: 1 },
+  // ここから下はMASTER譜面だけの演出。制作画面には出さない
+  flip: { name: '反転', min: 0, max: 1, def: 1, master: 1 },   // 1の間、上下がひっくり返り、ボールは天井を走る
+  fade: { name: '透明化', min: 0, max: 1, def: 1, master: 1 }, // 1の間、ボールが見えなくなる
 };
 export const WORLDS = [
   { id: 'garden', name: 'そらの庭', en: 'SKY GARDEN' },
@@ -57,7 +66,8 @@ export const WORLDS = [
   { id: 'circus', name: '月夜のサーカス', en: 'MOON CIRCUS' },
 ];
 
-export const laneX = l => l - (LANES - 1) / 2;
+// n=レーンの数。省くと標準の5レーン(MASTER譜面だけが7レーン以上を使う)
+export const laneX = (l, n = LANES) => l - (n - 1) / 2;
 
 // 曲のBPM(5〜500)と、譜面が刻むBPM(music.bpm)の換算。
 // 遅い曲は1拍を2等分・4等分…、速い曲は2拍・4拍…をひとまとめにして、転がる速さに合う刻みへ直す。
@@ -96,9 +106,9 @@ export class Timing {
 
 export const emptyGrid = rows => Array.from({ length: rows }, () => Array(LANES).fill('.'));
 export const packGrid = g => g.map(r => r.join('')).join('|');
-export const unpackGrid = (s, valid) => s.split('|').map(r => {
-  const a = r.split('').slice(0, LANES).map(c => valid[c] ? c : '.');
-  while (a.length < LANES) a.push('.');
+export const unpackGrid = (s, valid, n = LANES) => s.split('|').map(r => {
+  const a = r.split('').slice(0, n).map(c => valid[c] ? c : '.');
+  while (a.length < n) a.push('.');
   return a;
 });
 const B36 = '0123456789abcdefghijklmnopqrstuvwxyz';
@@ -134,7 +144,7 @@ export function metaOf(c, extra = {}) {
     v: FORMAT, id: c.id, title: c.title, artist: c.artist || '', author: c.author || '', world: c.world,
     level: c.scale ? c.level || 1 : Math.min(30, Math.round((c.level || 1) * 2.4)), bpm: Math.round(songBpm(m) * 100) / 100, seconds: Math.round(t.rowToTime(rows) - t.rowToTime(0)),
     gems: (obj.match(/\*/g) || []).length, checks: (obj.match(/C/g) || []).length,
-    hue: c.hue || 0, order: c.order ?? 1000, desc: c.desc || '', ...(c.tune || c.ai ? { ai: 1 } : {}), ...extra,
+    hue: c.hue || 0, order: c.order ?? 1000, desc: c.desc || '', ...(c.tune || c.ai ? { ai: 1 } : {}), ...(c.master ? { ms: 1 } : {}), ...extra,
   };
 }
 

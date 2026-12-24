@@ -1,17 +1,17 @@
 // 曲の検索と縛り。縛りは解除するまで保存され、一覧・前後の移動・おまかせ・オートの連続再生のすべてに効く
-import { DIFFS } from '../core/difficulty.js'; import { WORLDS } from '../core/format.js'; import { store, save } from './store.js'; import { $, $$, el, esc, ic } from './dom.js';
+import { DIFFS, diffIx } from '../core/difficulty.js'; import { WORLDS } from '../core/format.js'; import { store, save } from './store.js'; import { $, $$, el, esc, ic } from './dom.js';
 export const SHORT = 40, LV = [1, 30], BP = [60, 240]; const none = () => ({ ai: false, short: false, lv: [...LV], bpm: [0, 500] });
 export const F = store.filter = { ...none(), ...store.filter }; let word = '';
 // 全角半角・大文字小文字・ひらがなカタカナの違いを無視する
-const norm = s => String(s || '').normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96)).replace(/[\s・〜~_\-!！。、.]/g, '');
+export const norm = s => String(s || '').normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96)).replace(/[\s・〜~_\-!！。、.]/g, '');
 const lvOn = () => F.lv[0] > LV[0] || F.lv[1] < LV[1], bpOn = () => F.bpm[0] > 0 || F.bpm[1] < 500;
 export const count = () => F.ai + F.short + lvOn() + bpOn(), active = () => count() > 0 || !!word;
 const lvAt = (m, i) => m.lv?.[i] ?? (i === 1 ? m.level : null), inLv = v => v != null && v >= F.lv[0] && v <= F.lv[1];
 // レベル縛り中に選べる難易度。locked=まだ開いていない難易度かどうか
-export const allows = (m, d) => !lvOn() || inLv(lvAt(m, DIFFS.findIndex(q => q.id === d)));
+export const allows = (m, d) => !lvOn() || inLv(lvAt(m, diffIx(d)));
 // 希望の難易度が範囲の外なら、範囲に入る一番近い難易度へ寄せる
 export function diffIn(m, want, locked) {
-  const w = DIFFS.findIndex(q => q.id === want), ok = DIFFS.map((q, i) => i).filter(i => !locked(m, DIFFS[i].id)); if (!lvOn()) return null; const a = ok.filter(i => inLv(lvAt(m, i))).sort((p, q) => Math.abs(p - w) - Math.abs(q - w)); return a.length ? DIFFS[a[0]].id : null;
+  const w = diffIx(want), ok = DIFFS.map((q, i) => i).filter(i => !locked(m, DIFFS[i].id)); if (!lvOn()) return null; const a = ok.filter(i => inLv(lvAt(m, i))).sort((p, q) => Math.abs(p - w) - Math.abs(q - w)); return a.length ? DIFFS[a[0]].id : null;
 }
 export function pass(m, locked) {
   if (F.ai && m.ai) return false; if (F.short && !(m.seconds <= SHORT)) return false; if (bpOn() && (m.bpm < F.bpm[0] || m.bpm > F.bpm[1])) return false; if (lvOn() && !diffIn(m, 'n', locked)) return false;
@@ -31,7 +31,7 @@ export function mount({ change, size, sound }) {
     if (!pan.hidden) { for (const k of ['ai', 'short']) $(`[data-f=${k}]`, pan).checked = F[k]; $('.olv', pan).textContent = lvOn() ? tx.lv() : 'すべて'; $('.obp', pan).textContent = tx.bpm(); const g = $('.fok', pan); g.innerHTML = `<b>${s}</b>曲を見る`; bar(); }
   };
   const open = on => { if (on === !pan.hidden) return; sound(on ? '' : 'back'); btn.setAttribute('aria-expanded', on); if (!on) { pan.hidden = true; return; }
-    pan.innerHTML = `<label class="fr"><span>AI楽曲を表示しない<small>AIが作った公式曲と、アプリの作曲機能で作った曲を隠す</small></span><input class="sw" type="checkbox" data-f="ai"></label><label class="fr"><span>ショートソング限定<small>${SHORT}秒以下の曲だけにする</small></span><input class="sw" type="checkbox" data-f="short"></label>
+    pan.innerHTML = `<label class="fr"><span>AI作曲を表示しない<small>マイコースから、アプリの作曲機能で作った曲を隠す</small></span><input class="sw" type="checkbox" data-f="ai"></label><label class="fr"><span>ショートソング限定<small>${SHORT}秒以下の曲だけにする</small></span><input class="sw" type="checkbox" data-f="short"></label>
       <div class="fr v"><span>レベル縛り<b class="olv"></b></span>${dual('lv', LV[0], LV[1], F.lv[0], F.lv[1])}</div><div class="fr v"><span>BPM縛り<b class="obp"></b></span>${dual('bpm', BP[0], BP[1], bpV(F.bpm[0]), bpV(F.bpm[1]))}</div><p>解除するまで、おまかせや曲送りでもこの中からしか出ません。</p><div class="fb"><button class="tile" data-un="all">すべて解除</button><button class="tile pri fok"></button></div>`; pan.hidden = false; paint(); };
   pan.addEventListener('input', e => { const t = e.target, d = t.closest('.dual'); if (t.dataset.f) { F[t.dataset.f] = t.checked; sound(); return go(); } if (!d) return; const [a, b] = $$('input', d); if (+a.value > +b.value) t === a ? b.value = a.value : a.value = b.value; F[d.dataset.dual] = d.dataset.dual === 'lv' ? [+a.value, +b.value] : [bpS(+a.value), bpS(+b.value)]; paint(); clearTimeout(pan.t); pan.t = setTimeout(go, 160); });
   const un = e => { const b = e.target.closest('[data-un]'); if (!b) return e.target.closest('.fok') ? open(false) : 0; const z = none(), k = b.dataset.un; sound('back'); if (k === 'all') Object.assign(F, z); else F[k] = z[k]; if (!pan.hidden) { pan.hidden = true; open(true); } go(); };

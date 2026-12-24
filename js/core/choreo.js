@@ -5,7 +5,7 @@
 // 同じ名前の区間は同じ振り付け(左右は反転)で帰ってくるので、覚えれば必ず解ける
 import { LANES, emptyGrid, mulberry, OBJ, FLOOR } from './format.js';
 import { solve } from './rules.js';
-import { accents, checkpoints, finishGems, accentTiles, stage } from './generator.js';
+import { dress } from './puzzle.js'; import { accents, checkpoints, finishGems, accentTiles, stage } from './generator.js';
 const cl = l => Math.max(0, Math.min(LANES - 1, l)), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const hash = (s, n) => { let h = 2166136261 ^ n; for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h ^ h >>> 15) >>> 0; };
 const GIM = { garden: 'RPD', paper: 'DRP', abyss: 'OSR', clock: 'SHD', neon: 'DHR', aurora: 'RPS', dune: 'ROD', candy: 'ORS', orbit: 'ODR', forge: 'HDR', library: 'HDP', circus: 'SOR' };
@@ -14,10 +14,19 @@ export const MOVES = {
   sweep: [1.3, 0.8, 0], flick: [1.5, 1.2, 0.5], zig: [1.3, 0.9, 0.5], stairs: [0.8, 0.5, -0.4], sway: [0.9, 0.2, -0.6], leap: [1.1, 0.9, 0.3], hops: [0.6, 0.6, 0.2],
   stream: [0, 1.3, 0.6], trill: [0, 0.9, 0.7], burst: [0, 1.2, 0.8], thread: [0.25, 1.3, 0.5], hopdodge: [0, 1.0, 0.6], glide: [0.2, 0.7, 0.3],
 };
-export function choreograph(c, { d = 'h', power = 0.5, trick = 0, seed = 1 }) {
-  const X = d === 'x', music = c.music, timing = c.timing, sub = timing.sub, bpb = timing.bpb, bar = sub * bpb, rows = c.rows, rps = timing.rowsPerSec(0), grid = c.env, sections = c.sections, half = Math.max(1, sub >> 1);
+// 第2世代(c.gen>=2)の譜面だけで使う動き
+export const MOVES2 = { anchor: [1, 0.7, 0.2], echo: [0.9, 0.9, 0.3], tresillo: [0.8, 1, 0.5], widen: [0.6, 0.9, 0.4], ricochet: [0.7, 1, 0.6], gallop: [0, 1.1, 0.6], tumble: [0, 0.9, 0.6] };
+// 局所難の山場。曲がいちばん鳴っている所から、数小節のかたまりを選ぶ → 小節ごとの true/false
+export function peaks(c, L) {
+  const bar = c.timing.sub * c.timing.bpb, n = Math.ceil(c.rows / bar), sec = bar / c.timing.rowsPerSec(0), e = c.env, S = c.sections, E = Array.from({ length: n }, (_, b) => { let s = 0; for (let r = b * bar; r < Math.min(c.rows, (b + 1) * bar); r++) s += e.low[r] * 0.4 + e.mid[r] * 0.35 + e.high[r] * 0.25; let q = S[0]; for (const z of S) if (z.bar <= b) q = z; return s / bar + q.energy * 0.45 + (q.bar === b ? 0.06 : 0) + (b / n) * 0.12; });
+  const tot = n * sec, len = Math.max(1, Math.min(Math.max(1, Math.floor(n * 0.34)), Math.round((L.sec || 4.5) / sec))), k = tot < 28 ? 1 : tot < 75 ? 2 : 3, hot = Array(n + 1).fill(false); let left = Math.max(len, Math.floor(n * 0.4)); for (let i = 0; i < k && left >= len; i++) { let bi = -1, bv = -1; for (let a = 1; a + len <= n; a++) { let v = 0, ok = 1; for (let b = a - 1; b <= a + len; b++) if (hot[b]) ok = 0; if (!ok) continue; for (let b = a; b < a + len; b++) v += E[b]; if (v > bv) { bv = v; bi = a; } } if (bi < 0) break; for (let b = bi; b < bi + len; b++) hot[b] = true; left -= len; } return hot;
+}
+export function choreograph(c, { d = 'h', power: P0 = 0.5, trick = 0, seed = 1 }) {
+  const G2 = (c.gen || 1) >= 2, ALL = G2 ? { ...MOVES, ...MOVES2 } : MOVES, X = d === 'x', music = c.music, timing = c.timing, sub = timing.sub, bpb = timing.bpb, bar = sub * bpb, rows = c.rows, rps = timing.rowsPerSec(0), grid = c.env, sections = c.sections, half = Math.max(1, sub >> 1);
   const g = { floor: emptyGrid(rows), obj: emptyGrid(rows), events: c.events?.length ? c.events : [], sections, music, timing, rows };
-  const V = X ? 8.2 + power * 4.2 : 6 + power * 2.6, gapS = X ? Math.max(0.1, 0.17 - power * 0.05) : Math.max(0.18, 0.27 - power * 0.07), revS = X ? 0.2 - power * 0.06 : 0.33 - power * 0.09, dens = X ? 2.7 + power * 3 : 1.9 + power * 1.3, unit = X ? 1 : half, gapR = Math.max(unit, Math.round(gapS * rps));
+  // 激しさ。局所難の曲(c.local)では、山場の数小節だけ一気に上げ、ほかは控えめにする
+  const unit = X ? 1 : half; let power, V, gapS, revS, dens, gapR; const setP = p => { power = p; V = X ? 8.2 + power * 4.2 : 6 + power * 2.6; gapS = X ? Math.max(0.1, 0.17 - power * 0.05) : Math.max(0.18, 0.27 - power * 0.07); revS = X ? 0.2 - power * 0.06 : 0.33 - power * 0.09; dens = X ? 2.7 + power * 3 : 1.9 + power * 1.3; gapR = Math.max(unit, Math.round(gapS * rps)); };
+  const LC = G2 ? c.local : null, hot = LC ? peaks(c, LC) : null, at = LC ? r => { const b = Math.floor(r / bar); return hot[b] ? Math.min(1.7, P0 + LC.up) : Math.max(-0.55, P0 - LC.down * (hot[b + 1] ? 1.15 : 1)); } : () => P0, tune = r => { const p = at(r); if (p !== power) setP(p); }; setP(P0); const Vmax = LC ? (setP(P0 + LC.up), V) : V; setP(P0);
   const f = (r, l, ch = '#') => { if (r >= 0 && r < rows && l >= 0 && l < LANES) g.floor[r][l] = ch; }, o = (r, l, ch) => { if (r >= 0 && r < rows && l >= 0 && l < LANES) g.obj[r][l] = ch; }, pave = (r, a, b, ch) => { for (let l = Math.min(a, b); l <= Math.max(a, b); l++) f(r, l, ch); }, free = (r, a, b) => { for (let l = Math.min(a, b); l <= Math.max(a, b); l++) if (r >= 0 && r < rows && OBJ[g.obj[r][l]].solid) g.obj[r][l] = '.'; };
   const acc = accents(grid, rows, sub, bpb), P = grid.pitch;
   // --- 1. 音を拾う。区間ごとに、旋律・低音・刻みのうち一番はっきり鳴っているものを主役にする
@@ -44,6 +53,20 @@ export function choreograph(c, { d = 'h', power = 0.5, trick = 0, seed = 1 }) {
     // 16分で一気に端まで駆け、拍の頭で反対へ振る
     stream(ns, rng, m) { let dr = cur < 2 ? 1 : cur > 2 ? -1 : m; for (const [t, s] of ns) { if (cur + dr < 0 || cur + dr > 4) { dr = -dr; go(t, cur + dr * 3, { big: 1 }) || go(t, cur + dr); continue; } go(t, cur + dr); } },
     trill(ns, rng, m) { const B = cl(cur + (cur + m < 0 || cur + m > 4 ? -m : m)), A = cur; let k = 0; ns.forEach(([t], i) => { if (i === ns.length - 1) go(t, far(rng, cur), { big: 1 }); else if (go(t, k % 2 ? A : B)) k++; }); },
+    // 真ん中へ戻りながら左右へ振る
+    anchor(ns, rng, m) { let k = 0, sd = m; for (const [t] of ns) { if (cur !== 2) { go(t, 2); continue; } if (go(t, 2 + sd * (k % 3 === 2 && !X ? 1 : 2))) { sd = rng() < 0.75 ? -sd : sd; k++; } } },
+    // 3手の形を、そのまま繰り返して聞かせる
+    echo(ns, rng, m) { const A = [far(rng, cur)]; A.push(cl(A[0] + (A[0] < 2 ? 1 : -1) * (1 + Math.floor(rng() * 2)))); A.push(rng() < 0.5 ? cl(4 - A[1]) : cur); let k = 0; for (const [t] of ns) if (go(t, A[k % 3])) k++; },
+    // 3・3・2 の弾みで大きく振る
+    tresillo(ns, rng, m) { const r0 = Math.floor(ns[0]?.[0] / bar) * bar, u = Math.max(1, sub >> 2), S = [0, 3, 6, 8, 11, 14].map(q => r0 + q * u * (bar >= 12 ? 1 : 0.5)); let sd = cur < 2 ? 1 : cur > 2 ? -1 : m; for (const t of S) if (t > last && t < r0 + bar) if (go(t, cur + sd * 2 < 0 || cur + sd * 2 > 4 ? cur + sd : cur + sd * 2)) sd = -sd; },
+    // 振れ幅が1・2・3・4と広がる
+    widen(ns, rng, m) { let k = 1, sd = cur < 2 ? 1 : cur > 2 ? -1 : m; for (const [t] of ns) { const n = cur + sd * k; if (go(t, n < 0 ? 0 : n > 4 ? 4 : n, k > 2 ? { big: 1 } : {})) { sd = -sd; k = k % 4 + 1; } } },
+    // 壁から壁へ跳ね返る
+    ricochet(ns, rng, m) { let k = 0; for (const [t] of ns) { if (go(t, k % 4 === 3 ? 2 : cur < 2 ? 4 : cur > 2 ? 0 : m > 0 ? 4 : 0, k % 4 === 3 ? {} : { big: 1 })) k++; } },
+    // 3つ刻んで1つ溜める
+    gallop(ns, rng, m) { let k = 0, dr = m; for (const [t] of ns) { if (k % 4 === 3) { k++; dr = -dr; continue; } if (cur + dr < 0 || cur + dr > 4) dr = -dr; if (go(t, cur + dr)) k++; } },
+    // 2歩進んで、大きく戻る
+    tumble(ns, rng, m) { let k = 0, dr = m; for (const [t] of ns) { if (cur + dr < 0 || cur + dr > 4) dr = -dr; if (k % 3 === 2 ? go(t, cur - dr * 3 < 0 ? 0 : cur - dr * 3 > 4 ? 4 : cur - dr * 3, { big: 1 }) : go(t, cur + dr)) k++; } },
     // 短い刻み→3〜4マスの大振り、を繰り返す
     burst(ns, rng, m) { let k = 0; for (const [t, s] of ns) { const room = (t - last) / rps; if (room * V >= 3.2 && (s > 0.42 || k >= 2)) { if (go(t, far(rng, cur), { big: 1 })) k = 0; } else if (go(t, cur + (melody(t, m) || (k % 2 ? -m : m)))) k++; } },
   };
@@ -53,12 +76,12 @@ export function choreograph(c, { d = 'h', power = 0.5, trick = 0, seed = 1 }) {
     for (const [r] of q) { const a = cur, big = Math.floor((r - last) / rps * V), k = Math.max(1, Math.min(big, X ? 3 : 2)), dr = cur < 2 ? 1 : cur > 2 ? -1 : m; if (!go(r, cur + dr * k, { air: true, free: 1 })) go(r, cur - dr, { air: true, free: 1 }); if (cur === a) continue; for (let u = r; u <= t; u++) path[u] = { lo: cur, hi: cur, air: u < t }; }
     const room = (t - last) / rps * V, to = room >= 3 ? far(rng, cur) : cur + (cur < 2 ? 1 : cur > 2 ? -1 : -m) * Math.max(1, Math.min(2, Math.floor(room))); go(t, to, { land: true, free: 1 }); hold(t, t + 1, cur); last = t; dirL = 0; return t;
   };
-  const wt = (e, ban) => { const w = {}; for (const k in MOVES) { const m = MOVES[k]; w[k] = Math.max(0, m[X ? 1 : 0] * (1 + m[2] * (e - 0.5) * 2)) * (0.35 + (k === 'thread' || k === 'hopdodge' || k === 'burst' ? trick * 0.6 : 0) + 0.65) * (ban[k] ? Math.pow(0.45, ban[k]) : 1); } return w; }, draw = (w, rng) => { let t = 0; for (const k in w) t += w[k]; let u = rng() * t; for (const k in w) if ((u -= w[k]) <= 0) return k; return 'flick'; };
+  const wt = (e, ban) => { const w = {}; for (const k in ALL) { const m = ALL[k]; w[k] = Math.max(0, m[X ? 1 : 0] * (1 + m[2] * (e - 0.5) * 2)) * (0.35 + (k === 'thread' || k === 'hopdodge' || k === 'burst' ? trick * 0.6 : 0) + 0.65) * (ban[k] ? Math.pow(0.45, ban[k]) : 1); } return w; }, draw = (w, rng) => { let t = 0; for (const k in w) t += w[k]; let u = rng() * t; for (const k in w) if ((u -= w[k]) <= 0) return k; return 'flick'; };
   const mem = {}, used = {}, styleAt = []; hold(0, bar >> 1, 2); last = Math.max(1, bar >> 1);
   sections.forEach((s, si) => {
     const r0 = s.bar * bar, r1 = Math.min(rows, si === sections.length - 1 ? rows : (s.bar + s.len) * bar), old = mem[s.label], list = [], lead = sections[si + 1]?.energy ?? 0; let prev = '';
     for (let b = 0, r = r0; r < r1; b++, r += bar) {
-      const e = Math.min(r1, r + bar), fr = old?.[b], sd = fr ? fr.s : hash(s.label + d, seed * 977 + b * 31 + si), rng = mulberry(sd), m = (fr ? -1 : 1) * (sd & 1 ? 1 : -1); let kind = fr?.k; if (!kind) { const w = wt(s.energy, used); if (b % 4 === 1 && prev) w[prev] = (w[prev] || 0) * 4; else delete w[prev]; kind = draw(w, rng); } else rng(); wild = mulberry(sd ^ 0x5bd1); used[kind] = (used[kind] || 0) + 1; if (b % 4 === 3) for (const k in used) used[k] *= 0.7; prev = kind; list.push({ s: sd, k: kind });
+      tune(r); const e = Math.min(r1, r + bar), fr = old?.[b], sd = fr ? fr.s : hash(s.label + d, seed * 977 + b * 31 + si), rng = mulberry(sd), m = (fr ? -1 : 1) * (sd & 1 ? 1 : -1); let kind = fr?.k; if (!kind) { const w = wt(s.energy, used); if (b % 4 === 1 && prev) w[prev] = (w[prev] || 0) * 4; else delete w[prev]; kind = draw(w, rng); } else rng(); wild = mulberry(sd ^ 0x5bd1); used[kind] = (used[kind] || 0) + 1; if (b % 4 === 3) for (const k in used) used[k] *= 0.7; prev = kind; list.push({ s: sd, k: kind });
       if (b % 2 === 0) { const z = mulberry(hash(s.label, seed + b * 7)); styleAt.push([r, z(), z(), z()]); }
       if (last >= e) continue; const a = Math.max(r, last + 1), ns = listen(a, e, s.energy), J0 = Math.ceil(Math.max(a, last + 2) / sub) * sub;
       const ends = b === s.len - 1 && lead > s.energy + 0.15 && bar >= 4 * sub; // 盛り上がる手前は滑空で渡す
@@ -74,13 +97,13 @@ export function choreograph(c, { d = 'h', power = 0.5, trick = 0, seed = 1 }) {
   const look = r => { let q = styleAt[0]; for (const s of styleAt) if (s[0] <= r) q = s; const [, a, b, z] = q, e = sec(r).energy, w = X ? { void: 1.5, gate: 1, side: 0.7, crumble: 0.4, rise: 0.15 + trick * 0.8, drift: 0.1 + trick * 0.5 } : { void: 1.1, gate: 1.3, side: 0.7, crumble: 0.45, rise: 0.15, drift: 0.2 }; let t = 0; for (const k in w) t += w[k]; let u = a * t, st = 'void'; for (const k in w) if ((u -= w[k]) <= 0) { st = k; break; } return { st, ty: kit[Math.floor(b * kit.length)], wide: z > (X ? 0.35 + power * 0.65 : 0.25 + power * 0.5) - (e < 0.35 ? 0.3 : 0) ? 1 : 0 }; };
   const looks = new Map(), lk = r => { const k = Math.floor(r / (bar * 2)); if (!looks.has(k)) looks.set(k, look(r)); return looks.get(k); };
   for (let r = 0; r < rows; r++) {
-    const p = path[r]; if (p.air) continue; const L = lk(r), sd = p.lo < 2 ? 1 : p.hi > 2 ? -1 : (Math.floor(r / bar) & 1 ? 1 : -1), a = L.wide && sd < 0 ? cl(p.lo - 1) : p.lo, b = L.wide && sd > 0 ? cl(p.hi + 1) : p.hi, ch = L.st === 'crumble' ? 'c' : L.st === 'rise' ? 'r' : L.st === 'drift' ? 'm' : '#';
+    tune(r); const p = path[r]; if (p.air) continue; const L = lk(r), sd = p.lo < 2 ? 1 : p.hi > 2 ? -1 : (Math.floor(r / bar) & 1 ? 1 : -1), a = L.wide && sd < 0 ? cl(p.lo - 1) : p.lo, b = L.wide && sd > 0 ? cl(p.hi + 1) : p.hi, ch = L.st === 'crumble' ? 'c' : L.st === 'rise' ? 'r' : L.st === 'drift' ? 'm' : '#';
     if (r < bar >> 1) { pave(r, 1, 3); continue; } if (L.st === 'gate') pave(r, 0, 4); else { pave(r, a, b, ch); if (L.st === 'side') { const q = sd > 0 ? p.lo - 1 : p.hi + 1; if (q >= 0 && q < LANES) { f(r, q); if (r % half === 0) o(r, q, 'P'); } } }
   }
   const ghosts = [], late = [];
   // 関所と、行き過ぎ・戻り遅れを止める物
   const T = mulberry(seed * 7919 + (X ? 5 : 3)); notes.sort((a, b) => a.t - b.t);
-  notes.forEach((n, i) => {
+  notes.forEach((n, i) => { tune(n.t);
     const { t, from, to, air } = n, dir = Math.sign(to - from), L = lk(t), nx = notes[i + 1], soon = nx ? (nx.t - nx.w) - t : 99; if (t >= rows - 2) return;
     if (air) { const soft = !X && power < 0.6 ? to + (to < 2 ? 1 : -1) : -1; for (let l = 0; l < LANES; l++) if (l !== to && l !== soft) o(t, l, 'A'); return; }
     if (n.land) return;
@@ -93,7 +116,9 @@ export function choreograph(c, { d = 'h', power = 0.5, trick = 0, seed = 1 }) {
   });
   // 譜面を知らないと抜けられない分かれ道。本物の道は直前まで沈んでいて、まっすぐ(または反対側)に続く偽の道だけが見えている。同じ名前の区間では同じ所に出る
   const know = clamp((trick - 0.4) / 0.42, 0, 1); /* レベル23あたりから少しずつ、27以上で全面的に */
-  if (know > 0) {
+  let dressed = null; if (G2) { const D = mulberry(seed * 613 + 11), memo = {}; // 同じ区間の同じ所には、同じ型(左右は反転)が帰ってくる
+    g.keep = new Set(); dressed = dress(g, { path, notes, jumps, rows, rps, sub, bar, half, kit, rng: D, know, knowAt: r => LC && !hot[Math.floor(r / bar)] ? know * 0.3 : know, skillAt: r => { tune(r); return clamp(X ? 0.42 + power * 0.42 : 0.36 + power * 0.4, LC ? 0.06 : 0.15, 0.95); }, wideAt: r => { tune(r); return X ? 0.35 + power * 0.6 : power * 0.45; }, rngAt: n => { const s = sec(n.t), k = s.label + ':' + (n.t - s.bar * bar); return mulberry(memo[k] ??= hash(k, seed * 31 + 5)); } }); }
+  else if (know > 0) {
     let lastQ = -99; const F = mulberry(seed * 131 + 7), gapB = Math.round(rps * (4.6 - know * 3)); notes.forEach((n, i) => {
       const { t, from, to, w } = n, span = Math.abs(to - from), dir = Math.sign(to - from), nx = notes[i + 1], end = Math.min(rows - 3, nx ? nx.t - nx.w : rows, t + Math.round(rps * 0.45)), s = t - w; if (n.air || span < 2 || s < bar * 2 || t - lastQ < gapB || end - t < 1 || F() > know * 0.92) return;
       for (let r = s; r < end; r++) if (path[r].air || g.floor[r].some(q => FLOOR[q].jump)) return; lastQ = t; const flip = know > 0.5 && F() < know * 0.55, back = cl(from - dir * span);
@@ -106,14 +131,14 @@ export function choreograph(c, { d = 'h', power = 0.5, trick = 0, seed = 1 }) {
     for (const { J, t } of jumps) { const q = path[t], l0 = path[J].lo; if (t < bar * 2 || Math.abs(q.lo - l0) < 1 || jumps.some(j => j.J === t) || F() > know * 0.62) continue; for (let r = t; r < Math.min(rows - 3, t + Math.round(rps * 0.3)); r++) { if (path[r].air || (l0 >= path[r].lo && l0 <= path[r].hi)) break; ghosts.push([r, l0]); if (r === t) late.push([r, q.lo]); } }
   }
   // 跳躍: 踏切と着地
-  for (const { J, t, ch } of jumps) { const p = path[J]; for (let r = J + 1; r < t; r++) for (let l = 0; l < LANES; l++) { g.floor[r][l] = '.'; if (g.obj[r][l] !== 'A') g.obj[r][l] = '.'; } for (let l = 0; l < LANES; l++) { g.floor[J][l] = l >= p.lo && l <= p.hi ? ch : '.'; g.obj[J][l] = '.'; } if (!X && power < 0.7) f(J, cl(p.lo + (p.lo < 2 ? 1 : -1)), ch); const q = path[t]; for (let l = 0; l < LANES; l++) if (l < q.lo || l > q.hi) { g.floor[t][l] = '.'; g.obj[t][l] = '.'; } if (!X || power < 0.35) f(t, cl(q.lo + (q.lo < 2 ? 1 : -1))); }
+  for (const { J, t, ch } of jumps) { tune(J); const p = path[J]; for (let r = J + 1; r < t; r++) for (let l = 0; l < LANES; l++) { g.floor[r][l] = '.'; if (g.obj[r][l] !== 'A' && !(G2 && g.obj[r][l] === 'L')) g.obj[r][l] = '.'; } for (let l = 0; l < LANES; l++) { g.floor[J][l] = l >= p.lo && l <= p.hi ? ch : '.'; g.obj[J][l] = '.'; } if (!X && power < 0.7) f(J, cl(p.lo + (p.lo < 2 ? 1 : -1)), ch); const q = path[t]; if (!g.keep?.has(t)) for (let l = 0; l < LANES; l++) if (l < q.lo || l > q.hi) { g.floor[t][l] = '.'; g.obj[t][l] = '.'; } if (!X || power < 0.35) f(t, cl(q.lo + (q.lo < 2 ? 1 : -1))); }
   for (const { t } of jumps) { const again = jumps.find(j => j.J === t); if (again) for (let l = 0; l < LANES; l++) if (g.floor[t][l] !== '.' && !FLOOR[g.floor[t][l]].jump) g.floor[t][l] = again.ch; }
   for (const [r, l] of ghosts) if (g.floor[r][l] === '.' || g.floor[r][l] === '#') { g.floor[r][l] = 'v'; g.obj[r][l] = '.'; } for (const [r, l] of late) if (!FLOOR[g.floor[r][l]].jump) g.floor[r][l] = 'n';
   for (let r = 0; r < rows; r++) if (!path[r].air) free(r, path[r].lo, path[r].hi);
   for (const n of notes) if (g.obj[n.t]?.[n.to] === '.') g.obj[n.t][n.to] = '*';
   // --- 4. 通れるかを確かめ、詰まった所だけ緩める
-  const out = { ...c, ...g, diff: d, speed: Math.min(9.2, V * 1.35) }; delete out.plan; delete out.level; delete out.floatLv; mend(out, path); out.gridX = undefined;
-  finishGems(out, { rps, grid, sub }); checkpoints(out, sections, bar); accentTiles(out, grid); stage(out, sections, bar); out.moves = notes.map(n => [n.t, n.from, n.to, n.air ? 1 : 0]); out.used = Object.keys(used); return out;
+  delete g.keep; const out = { ...c, ...g, diff: d, speed: Math.min(9.2, Vmax * 1.35) }; delete out.plan; delete out.level; delete out.floatLv; mend(out, path); out.gridX = undefined;
+  finishGems(out, { rps, grid, sub }); checkpoints(out, sections, bar); accentTiles(out, grid); stage(out, sections, bar); out.moves = notes.map(n => [n.t, n.from, n.to, n.air ? 1 : 0]); out.used = Object.keys(used); if (dressed) out.dressed = dressed; return out;
 }
 export function mend(c, path) {
   for (let it = 0; it < 16; it++) {

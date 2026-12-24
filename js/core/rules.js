@@ -2,7 +2,7 @@
 import { FLOOR, OBJ, LANES, laneX } from './format.js';
 export const BALL_R = 0.32;
 export const EDGE = 0.08;            // タイル端からはみ出してよい幅。球の中心が床から出たら落ちる
-export const X_MAX = 2.75;
+export const xMax = (n = LANES) => n / 2 + 0.25, X_MAX = xMax(); // 横に動ける限界(床の端の少し外)
 // 遅れ床が現れ、幻の床が消える瞬間。到達まであと何拍か(短くても0.3秒前には始まる)
 export const REVEAL = 0.8, revealRows = t => Math.max(REVEAL * t.sub, 0.3 * t.rowsPerSec(0));
 export const jumpRows = (ch, sub) => FLOOR[ch].jump * sub;
@@ -10,20 +10,21 @@ export const jumpY = (ch, u) => FLOOR[ch].h * 4 * u * (1 - u);
 
 export function supported(floorRow, x, edge = EDGE) {
   if (!floorRow) return true;        // 助走路・ゴール後は常に床がある
-  for (let l = 0; l < LANES; l++) if (floorRow[l] !== '.' && floorRow[l] !== 'v' && Math.abs(x - laneX(l)) <= 0.5 + edge) return true;
+  const N = floorRow.length;
+  for (let l = 0; l < N; l++) if (floorRow[l] !== '.' && floorRow[l] !== 'v' && Math.abs(x - laneX(l, N)) <= 0.5 + edge) return true;
   return false;
 }
 export function padAt(floorRow, x) {
-  if (!floorRow) return null;
+  if (!floorRow) return null; const N = floorRow.length;
   let best = null, bd = 0.5 + EDGE;
-  for (let l = 0; l < LANES; l++) { const d = Math.abs(x - laneX(l)); if (FLOOR[floorRow[l]].jump && d <= bd) { bd = d; best = floorRow[l]; } }
+  for (let l = 0; l < N; l++) { const d = Math.abs(x - laneX(l, N)); if (FLOOR[floorRow[l]].jump && d <= bd) { bd = d; best = floorRow[l]; } }
   // 普通の床により深く乗っているなら跳ばない
-  if (best) for (let l = 0; l < LANES; l++) if (floorRow[l] !== '.' && floorRow[l] !== 'v' && !FLOOR[floorRow[l]].jump && Math.abs(x - laneX(l)) < bd) return null;
+  if (best) for (let l = 0; l < N; l++) if (floorRow[l] !== '.' && floorRow[l] !== 'v' && !FLOOR[floorRow[l]].jump && Math.abs(x - laneX(l, N)) < bd) return null;
   return best;
 }
 export function hitAt(objRow, x, y, pad = BALL_R * 0.5) {
-  if (!objRow) return -1;
-  for (let l = 0; l < LANES; l++) { const o = OBJ[objRow[l]]; if (o.solid && Math.abs(x - laneX(l)) < o.hw + pad && y < o.hi && y + BALL_R > o.lo) return l; }
+  if (!objRow) return -1; const N = objRow.length;
+  for (let l = 0; l < N; l++) { const o = OBJ[objRow[l]]; if (o.solid && Math.abs(x - laneX(l, N)) < o.hw + pad && y < o.hi && y + BALL_R > o.lo) return l; }
   return -1;
 }
 // 列ごとの「跳んでいる高さ」。空中ジェムの表示位置に使う
@@ -38,9 +39,15 @@ export function airProfile(c) {
 
 // 動的計画法で最も滑らかに走れるルートを求める。到達不能な列は issues に入る。
 // 状態 = (横位置, 滞空段階)。段階0=接地、各ジャンプ板ごとに 踏切(0歩目)〜len-1歩目 を持つ。
+// 空中の仕掛け(浮き壁・空中の光線)がある跳躍では、道の両外に壁が立つ。跳んで外側から抜けることはできない。
+// 列ごとに 0=壁なし 1=この跳躍には壁がある(外へ出られない) 2=壁のブロックが立つ列
+export const WALL_X = (n = LANES) => n / 2 - 0.15;
+export function airWalls(c, air = airProfile(c)) {
+  const w = new Uint8Array(c.rows + 1); for (let r = 0; r < c.rows; r++) { if (!(air[r] > 0)) continue; let e = r, k = 0; while (e < c.rows && air[e] > 0) { if (c.obj[e].some(o => o === 'A' || o === 'L')) { w[e] = 2; k = 1; } e++; } if (k) for (let q = r; q < e; q++) w[q] ||= 1; r = e; } return w;
+}
 export function solve(c, { speed, gemPull = 0.9 } = {}) {
-  const STEP = 0.2, NX = 27, X0 = -2.6, sub = c.timing.sub, R = c.rows;
-  const kinds = ['j', 'J', 'K'], len = kinds.map(k => jumpRows(k, sub)), off = [];
+  const N = c.floor[0].length, STEP = 0.2, X0 = -Math.round((N / 2 + 0.1) / 0.2) * 0.2, NX = Math.round(-X0 / STEP) * 2 + 1, sub = c.timing.sub, R = c.rows;
+  const walls = airWalls(c), WX = WALL_X(N), EX = (N - 1) / 2, kinds = ['j', 'J', 'K'], len = kinds.map(k => jumpRows(k, sub)), off = [];
   const ays = [0], adv = [0];
   for (let k = 0; k < 3; k++) {
     off.push(ays.length);
@@ -58,10 +65,10 @@ export function solve(c, { speed, gemPull = 0.9 } = {}) {
     for (let i = 0; i < NX; i++) {
       sup[i] = supported(fr, xs[i], 0.02);
       const p = sup[i] ? padAt(fr, xs[i]) : null; pad[i] = p ? off[kinds.indexOf(p)] : 0;
-      const f = xs[i] - Math.round(xs[i]); cen[i] = f * f * 0.5;
-      gem[i] = 0; for (let l = 0; l < LANES; l++) if ((or[l] === '*' || or[l] === 'C') && Math.abs(xs[i] - laneX(l)) < 0.45) gem[i] = gemPull;
+      const f = xs[i] - Math.round(xs[i] - laneX(0, N)) - laneX(0, N); cen[i] = f * f * 0.5;
+      gem[i] = 0; for (let l = 0; l < N; l++) if ((or[l] === '*' || or[l] === 'C') && Math.abs(xs[i] - laneX(l, N)) < 0.45) gem[i] = gemPull;
     }
-    const solid = or.some(o => OBJ[o].solid);
+    const solid = or.some(o => OBJ[o].solid), out = solid && (or[0] !== '.' || or[N - 1] !== '.');
     let alive = false;
     for (let a = 0; a < NA; a++) {
       const na = adv[a], y = ays[na];
@@ -71,6 +78,7 @@ export function solve(c, { speed, gemPull = 0.9 } = {}) {
         for (let j = Math.max(0, i - mv); j <= j1; j++) {
           if (na === 0 && !sup[j]) continue;
           if (solid && hitAt(or, xs[j], y, BALL_R * 0.5 + 0.08) >= 0) continue;
+          if (y > 0 && walls[r] && Math.abs(xs[j]) > WX) continue; if (out && Math.abs(xs[j]) > EX && hitAt(or, Math.sign(xs[j]) * EX, y, 0) >= 0) continue; // 端の外側は抜けられない
           const d = j - i, tight = solid && hitAt(or, xs[j], y, BALL_R * 0.5 + 0.27) >= 0 ? 0.7 : 0, nc = c0 + d * d * 0.05 + cen[j] - gem[j] + tight;
           const k = (na === 0 ? pad[j] : na) * NX + j;
           if (nc < next[k]) { next[k] = nc; bk[k] = a * NX + i; alive = true; }

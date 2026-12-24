@@ -1,14 +1,13 @@
 // 1プレイの進行: 入力 → 位置 → 判定 → 演出。時間は常に音楽の時計から逆算する。
 // 状態: idle → ready(開始待ち。ボールだけ動かせる) → play → dead / clear
 import { LANES, laneX, FLOOR, OBJ } from '../core/format.js';
-import { supported, padAt, hitAt, jumpRows, jumpY, airProfile, solve, X_MAX, BALL_R } from '../core/rules.js';
+import { supported, padAt, hitAt, jumpRows, jumpY, airProfile, airWalls, WALL_X, solve, xMax, BALL_R } from '../core/rules.js';
 import { score, strike, pitchAt } from './foley.js';
 const HIT = BALL_R * 0.5;  // 球の半分が重なったら当たり(ルート探索側はもう少し余裕を見ている)
-const RUN = 1.55;          // 助走路の上で動ける幅。ここからは絶対に落ちない
 export class Session {
   // opt: rate=再生速度, perfect=ジェムを逃したら終了, dark=視界が狭い, magnet=ジェムに届く距離の追加, guard=身代わりの回数
   constructor({ engine, audio, course, buffer, settings, on = {}, auto = false, menu = false, opt = {} }) {
-    Object.assign(this, { e: engine, a: audio, c: course, buf: buffer, set: settings, on, auto, menu, opt }); this.rate = opt.rate || 1; this.air = airProfile(course);
+    Object.assign(this, { e: engine, a: audio, c: course, buf: buffer, set: settings, on, auto, menu, opt }); this.rate = opt.rate || 1; this.N = course.floor[0]?.length || LANES; this.XM = xMax(this.N); this.air = airProfile(course); this.wall = airWalls(course, this.air); this.WX = WALL_X(this.N);
     if (!course.route || course.route.length !== course.rows) { const s = solve(course); course.route = s.route; course.routeY = s.routeY; }
     this.totalGems = 0; for (const r of course.obj) for (const o of r) if (o === '*') this.totalGems++;
     this.cues = menu ? [] : score(course); this.keys = { l: 0, r: 0 }; this.state = 'idle'; this.deaths = 0; this.pauses = 0; this.from = 0; this.safe = 0; this.reset(-course.timing.sub * 4);
@@ -37,16 +36,18 @@ export class Session {
     while (this.ci < this.cues.length && at(this.cues[this.ci].r) < 0.1 + this.lead) { const q = this.cues[this.ci++], w = at(q.r); if (w > -0.03) strike(a, c, q, Math.max(0, w)); }
     while (this.pi < c.rows && at(this.pi) < this.lead) {
       const r = this.pi++, w = Math.max(0, at(r)); if (r <= this.row) continue; const j = this.jump, x = this.auto ? c.route[r] : this.x + (this.tx - this.x) * 0.7, air = j && r < j.r + j.n; if (j && r === j.r + j.n && (this.shielded(r) || supported(c.floor[r], x)) && !padAt(c.floor[r], x)) { a.land(w); this.pre.add('l' + r); }
-      for (let l = 0; l < LANES; l++) if (c.obj[r][l] === '*' && !this.got.has(r * 5 + l) && Math.abs(x - laneX(l)) < 0.55 + (this.opt.magnet || 0) && Math.abs(this.air[r] - (air ? jumpY(j.ch, (r - j.r) / j.n) : 0)) < 1.1) { a.gem(pitchAt(a, c, r), w); this.pre.add('g' + r); }
+      for (let l = 0; l < this.N; l++) if (c.obj[r][l] === '*' && !this.got.has(r * this.N + l) && Math.abs(x - laneX(l, this.N)) < 0.55 + (this.opt.magnet || 0) && Math.abs(this.air[r] - (air ? jumpY(j.ch, (r - j.r) / j.n) : 0)) < 1.1) { a.gem(pitchAt(a, c, r), w); this.pre.add('g' + r); }
       const p = !air && padAt(c.floor[r], x); if (p) { a.jump(FLOOR[p].jump, pitchAt(a, c, r), w); this.pre.add('j' + r); }
     }
   }
   sound(fadeIn) { this.a.hush(); this.pre = new Set(); this.pi = Math.max(0, Math.ceil(this.row)); this.ci = this.cues.findIndex(q => q.r >= this.row); if (this.ci < 0) this.ci = this.cues.length; const t = this.c.timing, m = this.c.music, s = t.rowToTime(this.row); if (this.buf) this.a.play(this.buf, s, { gain: m.gain ?? 1, shift: m.audioShift || 0, fadeIn, rate: this.rate }); else { this.a.stop(); this.free = s; } }
-  setTarget(x) { const m = this.row < 0 ? RUN : X_MAX; this.tx = Math.max(-m, Math.min(m, x)); }
+  setTarget(x) { const m = this.row < 0 ? this.N / 2 - 0.95 /* 助走路の幅。ここからは絶対に落ちない */ : this.XM; this.tx = Math.max(-m, Math.min(m, x)); }
   nudge(dx) { this.setTarget(this.tx + dx); }
   move(dt) {
     const k = this.keys.r - this.keys.l; if (k) { this.kv = Math.min(1, (this.kv || 0.35) + dt * 5); this.setTarget(this.tx + k * dt * 9.5 * this.kv * (this.set.keySpeed ?? 1)); } else this.kv = 0;
     this.x += (this.tx - this.x) * (1 - Math.exp(-dt * 30));
+    // 空中の外壁。外へ抜けようとしても、壁に沿ってすべるだけ
+    if (this.jump && this.wall[Math.max(0, Math.ceil(this.row))]) { const w = this.WX; this.tx = Math.max(-w, Math.min(w, this.tx)); if (Math.abs(this.x) > w) this.x += (Math.sign(this.x) * w - this.x) * (1 - Math.exp(-dt * 26)); }
   }
   // 自動走行の横位置。列の中心では必ずルートの上を通り、その間だけを行き過ぎない曲線でつなぐ(角を丸めて壁や穴に触れないように)
   routeX(row) {
@@ -91,21 +92,24 @@ export class Session {
   }
   cross(r, x) { // 列の中心を通過した瞬間の判定
     const c = this.c; if (r < 0 || r >= c.rows) return; const y = this.jump ? jumpY(this.jump.ch, Math.min(1, (r - this.jump.r) / this.jump.n)) : 0, ob = c.obj[r], z = -r * c.tileLen, live = r >= this.from; let missed = false;
-    for (let l = 0; l < LANES; l++) {
-      const id = r * 5 + l, o = ob[l];
+    for (let l = 0; l < this.N; l++) {
+      const id = r * this.N + l, o = ob[l];
       if (o === '*' && live && !this.got.has(id)) {
-        if (Math.abs(x - laneX(l)) < 0.68 + (this.opt.magnet || 0) && Math.abs(this.air[r] - y) < 1.1) { this.got.add(id); this.combo++; this.maxCombo = Math.max(this.maxCombo, this.combo); this.e.track.taken.add(id); this.e.burst('gem', laneX(l), this.air[r] + 0.45, z); if (!this.menu) { if (!this.pre?.has('g' + r)) this.a.gem(pitchAt(this.a, c, r)); this.on.gem?.(this.got.size, this.combo); } }
+        if (Math.abs(x - laneX(l, this.N)) < 0.68 + (this.opt.magnet || 0) && Math.abs(this.air[r] - y) < 1.1) { this.got.add(id); this.combo++; this.maxCombo = Math.max(this.maxCombo, this.combo); this.e.track.taken.add(id); this.e.burst('gem', laneX(l, this.N), this.air[r] + 0.45, z); if (!this.menu) { if (!this.pre?.has('g' + r)) this.a.gem(pitchAt(this.a, c, r)); this.on.gem?.(this.got.size, this.combo); } }
         else { this.combo = 0; missed = true; }
-      } else if (o === 'C' && live && !this.checks.some(k => k.id === id)) { this.checks.push({ id, r }); this.e.track.taken.add(id); this.e.burst('check', laneX(l), 0.8, z); this.e.ripple(x, z, 1.8); this.e.kick = Math.max(this.e.kick, 0.6); if (!this.menu) { this.a.check(); this.on.check?.(this.checks.length); } }
-      if (OBJ[o].solid && !this.menu && Math.abs(x - laneX(l)) < 1.3) this.e.shake = Math.max(this.e.shake, o === 'H' ? 0.42 : 0);
+      } else if (o === 'C' && live && !this.checks.some(k => k.id === id)) { this.checks.push({ id, r }); this.e.track.taken.add(id); this.e.burst('check', laneX(l, this.N), 0.8, z); this.e.ripple(x, z, 1.8); this.e.kick = Math.max(this.e.kick, 0.6); if (!this.menu) { this.a.check(); this.on.check?.(this.checks.length); } }
+      if (OBJ[o].solid && !this.menu && Math.abs(x - laneX(l, this.N)) < 1.3) this.e.shake = Math.max(this.e.shake, o === 'H' ? 0.42 : 0);
       if (o === 'W' && !this.menu) this.e.shake = Math.max(this.e.shake, 0.3);
     }
-    if (!this.shielded(r) && hitAt(ob, x, y, HIT) >= 0) { this.row = r; this.y = y; this.die('hit'); if (this.state !== 'play') { this.x = x; return; } }
+    if (this.wall[r] && y > 0) x = Math.max(-this.WX, Math.min(this.WX, x));
+    // 端のレーンの仕掛けは、その外側もふさいでいるものとして見る(床の端すれすれを抜けられないように)
+    const E = laneX(this.N - 1, this.N), hx = Math.abs(x) > E ? Math.sign(x) * E : x;
+    if (!this.shielded(r) && (hitAt(ob, x, y, HIT) >= 0 || (hx !== x && hitAt(ob, hx, y, 0) >= 0))) { this.row = r; this.y = y; this.die('hit'); if (this.state !== 'play') { this.x = x; return; } }
     // 穴の真ん中を通ったら、1マスでも落ちる
     if (!this.jump && !this.shielded(r) && !supported(c.floor[r], x)) { this.row = r; this.y = 0; this.x = x; return this.die('fall'); }
     if (missed && this.opt.perfect && !this.auto) { this.row = r; this.y = y; return this.die('miss'); }
     if (!this.jump) this.pad(r);
   }
-  view() { return { pos: this.row, x: this.x, y: this.y, on: !this.jump && this.state !== 'dead', vis: this.vis, shield: !this.auto && !this.menu && this.state !== 'dead' && this.state !== 'clear' && this.safe > 0 && this.row < this.safe, guard: this.guard > 0 && !this.menu }; }
+  view() { return { n: this.N, pos: this.row, x: this.x, y: this.y, on: !this.jump && this.state !== 'dead', vis: this.vis, shield: !this.auto && !this.menu && this.state !== 'dead' && this.state !== 'clear' && this.safe > 0 && this.row < this.safe, guard: this.guard > 0 && !this.menu }; }
   result() { return { progress: this.state === 'clear' ? 1 : this.progress(), gems: this.got.size, total: this.totalGems, checks: this.checks.length, checkRow: this.checks.length ? Math.max(...this.checks.map(c => c.r)) : null, kind: this.kind, clear: this.state === 'clear', deaths: this.deaths, combo: this.maxCombo, guarded: this.guarded, resumed: this.resumed, seconds: Math.max(0, (this.row - this.from) / this.rps()), keep: { got: [...this.got], checks: this.checks.map(c => ({ ...c })) } }; }
 }

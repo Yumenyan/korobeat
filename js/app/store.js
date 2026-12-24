@@ -8,8 +8,13 @@ export const rec = id => { const o = { ...blank, ...S.courses[id] }; if (!o.star
 export const totalGems = () => Object.values(S.courses).reduce((a, c) => a + (c.gems || 0), 0);
 export function record(id, r) {
   const o = rec(id), n = { ...o, plays: o.plays + 1, best: Math.max(o.best, r.progress), gems: Math.max(o.gems, r.gems), checks: Math.max(o.checks, r.checks), clears: o.clears + (r.clear ? 1 : 0), perfect: o.perfect || r.stars === 3, score: Math.max(o.score, r.score), combo: Math.max(o.combo, r.combo), stars: Math.max(o.stars, r.stars) };
-  S.courses[id] = n; save(); return { newBest: r.progress > o.best + 0.0005, newScore: r.score > o.score, old: o, now: n };
+  S.courses[id] = n; rev++; save(); return { newBest: r.progress > o.best + 0.0005, newScore: r.score > o.score, old: o, now: n };
 }
+// 前回のチェックポイント。譜面が作り直されていたら(sigが違ったら)使わない。クリアすると消える
+S.cp ||= {}; export const cpSig = c => { let g = 0; for (const r of c.obj) for (const o of r) if (o !== '.') g++; return `${c.rows}.${g}.${c.level}`; };
+export const cpGet = (key, c) => { const p = S.cp[key]; return p && (!c || p.sig === cpSig(c)) ? p : null; };
+export const cpPut = (key, c, r) => { if (r.clear) { if (S.cp[key]) { delete S.cp[key]; save(); } return; } if (r.checkRow == null) return; delete S.cp[key]; S.cp[key] = { row: r.checkRow, pc: Math.floor(r.checkRow / c.rows * 100), sig: cpSig(c), got: r.keep.got.filter(id => Math.floor(id / c.floor[0].length) <= r.checkRow), checks: r.keep.checks }; const k = Object.keys(S.cp); if (k.length > 250) delete S.cp[k[0]]; save(); };
+let rev = 0; export const revision = () => rev;
 let dbp; const db = () => dbp ||= new Promise((ok, ng) => { const q = indexedDB.open('korobeat', 1); q.onupgradeneeded = () => q.result.createObjectStore('projects', { keyPath: 'id' }); q.onsuccess = () => ok(q.result); q.onerror = () => ng(q.error); });
 const tx = async (m, f) => { const d = await db(); return new Promise((ok, ng) => { const t = d.transaction('projects', m), r = f(t.objectStore('projects')); t.oncomplete = () => ok(r?.result); t.onerror = () => ng(t.error); t.onabort = () => ng(t.error); }); };
 export const projects = { all: () => tx('readonly', s => s.getAll()), get: id => tx('readonly', s => s.get(id)), put: p => tx('readwrite', s => s.put(p)), del: id => tx('readwrite', s => s.delete(id)) };

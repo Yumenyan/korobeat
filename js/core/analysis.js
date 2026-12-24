@@ -77,6 +77,26 @@ function phaseScan(nov, bpm, from = 0, to = nov.length) {
   }
   return [best, bo];
 }
+// 音の立ち上がりを1つずつ拾う: [[秒, 強さ]]
+export function onsets(res) {
+  const n = res.nov || novelty(res.all), o = []; for (let f = 2; f < n.length - 2; f++) { const v = n[f]; if (v > 0.25 && v >= n[f - 1] && v > n[f + 1] && v >= n[f - 2] && v >= n[f + 2]) { const a = n[f - 1], b = n[f + 1]; o.push([frameTime(f + (a - b) / (2 * (a - 2 * v + b) || 1)), Math.min(v, 2)]); } } return o;
+}
+// 周期Tの格子に、立ち上がりがどれだけ揃うか(0〜1)と、そのずれ
+export function align(o, T) { let c = 0, s = 0, w = 0; for (const [t, v] of o) { const a = 2 * Math.PI * t / T; c += v * Math.cos(a); s += v * Math.sin(a); w += v; } return [Math.hypot(c, s) / (w || 1), Math.atan2(s, c) / 2 / Math.PI * T]; }
+// 16分・8分・4分の格子への揃い具合からテンポを決める。倍・半分・3:2 の取り違えが起きにくい。[{bpm,score}]を良い順に返す
+export function gridTempo(o, lo = 70, hi = 215) {
+  if (o.length < 8) return []; const d = o[o.length - 1][0] - o[0][0], W = 25, parts = []; for (let t = o[0][0]; t < o[0][0] + d; t += W) { const q = o.filter(z => z[0] >= t && z[0] < t + W); if (q.length > 5) parts.push(q); } if (!parts.length) parts.push(o);
+  const val = (sets, b) => { const T = 60 / b; let s = 0, n = 0; for (const q of sets) { s += (align(q, T / 4)[0] + align(q, T / 2)[0] * 0.7 + align(q, T)[0] * 0.5) * q.length; n += q.length; } return s / n * Math.exp(-0.5 * (Math.log2(b / 140) / 0.7) ** 2); };
+  const step = Math.min(1, 20 / Math.min(W, d)) * 0.0006, c = []; for (let b = lo; b <= hi; b *= 1 + step) c.push([b, val(parts, b)]); c.sort((a, b) => b[1] - a[1]); const top = []; for (const q of c) if (top.every(z => Math.abs(z[0] / q[0] - 1) > 0.02)) { top.push(q); if (top.length > 5) break; }
+  return top.map(([b0]) => { const all = [o]; let best = [b0, -1]; for (let r = 0.004, k = 0; k < 3; k++, r /= 8) { const m = best[0]; for (let i = -16; i <= 16; i++) { const b = m * (1 + r * i / 16), v = val(all, b); if (v > best[1]) best = [b, v]; } } return { bpm: best[0], score: best[1] }; }).sort((a, b) => b.score - a.score);
+}
+// きりのよい値に近ければ寄せる
+export const snapBpm = (b, dur) => { const r = Math.round(b * 2) / 2; return Math.abs(r - b) < Math.max(0.06, 1.6 / dur) ? r : Math.round(b * 100) / 100; };
+// 拍の頭: 16分の格子のうち、低音・強い音・最初の音が集まる所
+export function gridOffset(res, o, bpm) {
+  const T = 60 / bpm, u = T / 4, ph = align(o, u)[1], sc = [0, 0, 0, 0], first = o[0]?.[0] ?? 0; for (const [t, v] of o) { const k = Math.round((t - ph) / u); if (Math.abs((t - ph) / u - k) < 0.25) sc[((k % 4) + 4) % 4] += v * 0.5 + peak(res.low, timeFrame(t), 2) * 0.5; }
+  const k0 = ((Math.round((first - ph) / u) % 4) + 4) % 4; sc[k0] *= 1.25; for (let i = 0; i < 4; i++) { const z = ph + i * u - 0.014, e = z - Math.round(z / T) * T; if (Math.abs(e) < 0.03) sc[i] *= 1.7; } /* 書き出した音源は、拍の頭ちょうどから始まることが多い */ let bi = 0; for (let i = 1; i < 4; i++) if (sc[i] > sc[bi]) bi = i; let off = ph + bi * u; while (off - T > -0.03) off -= T; while (off < -0.03) off += T; return off;
+}
 export function detectTempo(res) {
   const nov = novelty(res.all), F = nov.length;
   const ac = [], L1 = Math.round(FPS * 60 / 50), L0 = Math.round(FPS * 60 / 220);
@@ -103,6 +123,7 @@ export function detectTempo(res) {
   const top = refined[0], tb = bar(top), alt = refined.slice(1).filter(q => { const x = Math.max(q.bpm, top.bpm) / Math.min(q.bpm, top.bpm); return (Math.abs(x - 1.5) < 0.02 || Math.abs(x - 4 / 3) < 0.02) && q.score > top.score * 0.8 && bar(q) > tb * 1.3; }).sort((a, b) => bar(b) - bar(a))[0];
   if (alt) { refined.splice(refined.indexOf(alt), 1); refined.unshift(alt); }
   const { bpm, phase } = refined[0];
+  { const o = onsets({ ...res, nov }), g = gridTempo(o)[0]; if (g && g.score > 0.55) { const b = snapBpm(g.bpm, res.duration), { offset: q } = findDownbeat(res, b, gridOffset(res, o, b), 4); return { bpm: b, offset: q, candidates: [b, ...refined.map(r => r.bpm).filter(v => Math.abs(v / b - 1) > 0.02)], nov }; } }
   let beat = 60 / bpm, offset = frameTime(phase);
   // 位相の微調整: アタックピークの加重平均
   offset += refinePhase(nov, bpm, phase);

@@ -7,12 +7,12 @@
 //  仕掛けの多さ: 道の脇でなくても、見えている仕掛けの数と種類が多いほど、どれが当たるのかを見分ける手間が増える
 //  見づらさ: 起伏や曲がりで先が隠れる、跳んだ先が見えないまま着地がずれる、行き止まりの脇道にだまされる
 import { FLOOR, LANES, laneX, OBJ } from './format.js'; import { hitAt, solve, supported, BALL_R } from './rules.js';
-const SUDDEN = { R: 1, D: 1.15, S: 1.35, O: 0.95, H: 0.75, m: 0.9, r: 0.85, c: 0.3, n: 1.25, v: 1.1 }, CROWD = { A: 0.35, n: 0.4, v: 0.4, R: 1, D: 1.1, S: 1.25, O: 1, H: 0.85, P: 0.4, B: 0.3, c: 0.15, m: 0.25, r: 0.3 }, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const SUDDEN = { L: 0.5, l: 0.75, E: 1.15, F: 1, Z: 1.5, z: 0.7, R: 1, D: 1.15, S: 1.35, O: 0.95, H: 0.75, m: 0.9, r: 0.85, c: 0.3, n: 1.25, v: 1.1 }, CROWD = { L: 0.35, l: 0.4, E: 1.05, F: 0.9, Z: 0.3, z: 0.5, A: 0.35, n: 0.4, v: 0.4, R: 1, D: 1.1, S: 1.25, O: 1, H: 0.85, P: 0.4, B: 0.3, c: 0.15, m: 0.25, r: 0.3 }, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const AGILE = { move: 0.8, half: 1, idle: 0.22 }; // move=動き1マス毎秒の重さ idle=まったく動かなくてよい時に残す、仕掛けの重さの割合
 export function strain(c) {
   if (!c.route || c.route.length !== c.rows) { const s = solve(c); c.route = s.route; c.routeY = s.routeY; }
-  const R = c.rows, rps = c.timing.rowsPerSec(0), sub = c.timing.sub, rt = c.route, ry = c.routeY, lo = new Float32Array(R), hi = new Float32Array(R), out = { push: new Float32Array(R), slim: new Float32Array(R), jolt: new Float32Array(R), blind: new Float32Array(R), load: new Float32Array(R), move: new Float32Array(R), sum: new Float32Array(R) }, G = 0.1;
-  const ok = (r, x) => Math.abs(x) <= 2.6 && (ry[r] > 0 || supported(c.floor[r], x, 0.08)) && hitAt(c.obj[r], x, ry[r], BALL_R * 0.5) < 0;
+  const N = c.floor[0].length, R = c.rows, rps = c.timing.rowsPerSec(0), sub = c.timing.sub, rt = c.route, ry = c.routeY, lo = new Float32Array(R), hi = new Float32Array(R), out = { push: new Float32Array(R), slim: new Float32Array(R), jolt: new Float32Array(R), blind: new Float32Array(R), load: new Float32Array(R), move: new Float32Array(R), sum: new Float32Array(R) }, G = 0.1;
+  const ok = (r, x) => Math.abs(x) <= N / 2 + 0.1 && (ry[r] > 0 || supported(c.floor[r], x, 0.08)) && hitAt(c.obj[r], x, ry[r], BALL_R * 0.5) < 0;
   for (let r = 0; r < R; r++) { let a = rt[r], b = rt[r]; while (ok(r, a - G)) a -= G; while (ok(r, b + G)) b += G; lo[r] = a; hi[r] = b; }
   // 前後の列に物があれば、その列だけ広くても実際には動けない
   { const n = Math.max(1, Math.round(rps * 0.09)), a = lo.slice(), b = hi.slice(); for (let r = 0; r < R; r++) for (let q = Math.max(0, r - n); q <= Math.min(R - 1, r + n); q++) if ((ry[q] > 0) === (ry[r] > 0)) { lo[r] = Math.min(rt[r], Math.max(lo[r], a[q])); hi[r] = Math.max(rt[r], Math.min(hi[r], b[q])); } }
@@ -21,14 +21,14 @@ export function strain(c) {
     while (k < ev.length && ev[k][0] <= r) { const [, t, v] = ev[k++]; if (t === 'hill') hill = v; else if (t === 'curve') curve = v; else if (t === 'tilt') tilt = v; }
     let need = 0; for (let j = 1; j <= see && r + j < R; j++) { const d = Math.max(lo[r + j] - hi[r], lo[r] - hi[r + j], 0); if (d > 0) need = Math.max(need, d / Math.max(0.09, j / rps)); }
     const w = hi[r] - lo[r], air = ry[r] > 0; out.push[r] = Math.min(8, need); out.slim[r] = air ? 0 : clamp(1.5 - w, 0, 1.5) / 1.5 * (0.6 + rps / 14);
-    let j = 0; for (let l = 0; l < LANES; l++) { const d = Math.abs(rt[r] - laneX(l)), near = clamp(1.9 - d, 0, 1.2) / 1.2, s = SUDDEN[c.obj[r][l]]; if (s && near && ry[r] < OBJ[c.obj[r][l]].hi) j += s * near; const f = SUDDEN[c.floor[r][l]]; if (f && d < 0.7 && !air) j += f * 0.55; } out.jolt[r] = Math.min(3, j) * clamp(0.75 / beat, 0.6, 1.9);
+    let j = 0; for (let l = 0; l < N; l++) { const d = Math.abs(rt[r] - laneX(l, N)), near = clamp(1.9 - d, 0, 1.2) / 1.2, s = SUDDEN[c.obj[r][l]]; if (s && near && ry[r] < (OBJ[c.obj[r][l]].hi ?? 1)) j += s * near; const f = SUDDEN[c.floor[r][l]]; if (f && d < 0.7 && !air) j += f * 0.55; } out.jolt[r] = Math.min(3, j) * clamp(0.75 / beat, 0.6, 1.9);
     // 前の列では行けたのに、すぐ先で途切れる脇道
-    let trap = 0; if (!air) for (let l = 0; l < LANES; l++) { const x = laneX(l); if (Math.abs(x - rt[r]) > 1.6 || !ok(r, x) || Math.abs(x - rt[r]) < 0.5) continue; for (let q = 1; q <= see && r + q < R; q++) if (!ok(r + q, x)) { trap += 1; break; } }
+    let trap = 0; if (!air) for (let l = 0; l < N; l++) { const x = laneX(l, N); if (Math.abs(x - rt[r]) > 1.6 || !ok(r, x) || Math.abs(x - rt[r]) < 0.5) continue; for (let q = 1; q <= see && r + q < R; q++) if (!ok(r + q, x)) { trap += 1; break; } }
     const land = air && r + 1 < R && ry[r + 1] === 0 ? Math.abs(rt[r + 1] - (rt[Math.max(0, r - sub)] ?? 0)) + clamp(1.4 - (hi[r + 1] - lo[r + 1]), 0, 1.4) : 0;
     out.blind[r] = trap * 0.45 + land * 1.6 + (Math.abs(hill) * 0.5 + Math.abs(curve) * 0.35 + Math.abs(tilt) * 0.35) * (0.3 + out.slim[r] + Math.min(1, need));
   }
   // 先の約1秒に見えている仕掛けを数える。動く物ほど重く、同じ種類が並ぶだけなら軽く、種類が混ざるほど重い
-  { const n = Math.max(3, Math.round(rps * 1.1)), wt = new Float32Array(R), kd = new Int32Array(R), ids = Object.keys(CROWD); for (let r = 0; r < R; r++) for (let l = 0; l < LANES; l++) { const o = CROWD[c.obj[r][l]], f = CROWD[c.floor[r][l]], near = Math.abs(rt[r] - laneX(l)) < 1.6 ? 1 : 0.5; if (o) { wt[r] += o * near; kd[r] |= 1 << ids.indexOf(c.obj[r][l]); } if (f) wt[r] += f * near; }
+  { const n = Math.max(3, Math.round(rps * 1.1)), wt = new Float32Array(R), kd = new Int32Array(R), ids = Object.keys(CROWD); for (let r = 0; r < R; r++) for (let l = 0; l < N; l++) { const o = CROWD[c.obj[r][l]], f = CROWD[c.floor[r][l]], near = Math.abs(rt[r] - laneX(l, N)) < 1.6 ? 1 : 0.5; if (o) { wt[r] += o * near; kd[r] |= 1 << ids.indexOf(c.obj[r][l]); } if (f) wt[r] += f * near; }
     let s = 0; for (let r = 0; r < Math.min(n, R); r++) s += wt[r]; for (let r = 0; r < R; r++) { let k = 0, m = 0; for (let q = r; q < Math.min(R, r + n); q++) m |= kd[q]; for (; m; m &= m - 1) k++; out.load[r] = 1.5 * (1 - Math.exp(-s / 13)) + 0.2 * Math.max(0, k - 1); s += (wt[r + n] || 0) - wt[r]; } }
   // ぎりぎりまで動かない人の通り道をたどり、動かされた量(マス)と切り返しを、前後あわせて約2秒の幅でならす
   { const d = new Float32Array(R); let x = rt[0], dir = 0, run = 0; for (let r = 1; r < R; r++) { const y = clamp(x, lo[r], hi[r]), m = y - x; if (Math.abs(m) > 1e-3) { const s = Math.sign(m); if (s !== dir) { run = 0; } const b = run; run += Math.abs(m); d[r] = Math.abs(m) + (dir && b < 0.4 && run >= 0.4 ? 0.7 : 0); dir = s; x = y; } }

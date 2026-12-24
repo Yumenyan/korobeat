@@ -15,8 +15,10 @@ async function scanGitHub() {
 }
 export async function loadCustom() { const a = await projects.all().catch(() => []); lib.custom = a.sort((x, y) => y.updated - x.updated).map(p => ({ ...metaOf(p.course), id: p.id, custom: true, updated: p.updated })); return lib.custom; }
 export async function fetchCourse(m, onProg) {
-  if (m.custom) { const p = await projects.get(m.id); if (!p) throw new Error('コースが見つかりません'); return { course: inflate(p.course), audio: p.audio }; } if (raw.has(m.id)) { const c = raw.get(m.id); return { course: inflate(c.course), audio: c.audio }; }
+  if (m.custom) { const p = await projects.get(m.id); if (!p) throw new Error('コースが見つかりません'); return { course: inflate(p.course), audio: p.audio }; } if (raw.has(m.id) && raw.get(m.id).url === m.url) { const c = raw.get(m.id); return { course: inflate(c.course), audio: c.audio }; }
   const r = await fetch(m.url); if (!r.ok) throw new Error('コースを読み込めませんでした (' + r.status + ')'); const len = +r.headers.get('content-length') || m.bytes || 0; let buf; if (r.body && len) { const rd = r.body.getReader(), ch = []; let n = 0; for (; ;) { const { done, value } = await rd.read(); if (done) break; ch.push(value); n += value.length; onProg?.(Math.min(1, n / len)); } buf = new Uint8Array(n); let o = 0; for (const c of ch) { buf.set(c, o); o += c.length; } } else buf = await r.arrayBuffer();
-  const u = unpack(buf), c = { course: { ...u.course, id: m.id }, audio: u.audio }; raw.set(m.id, c); if (raw.size > 8) raw.delete(raw.keys().next().value); return { course: inflate(c.course), audio: c.audio };
+  if (m.k) buf = await (await import('./news.js')).decode(m.k, buf); const u = unpack(buf), c = { course: { ...u.course, id: m.id }, audio: u.audio, url: m.url }; raw.set(m.id, c); if (raw.size > 8) raw.delete(raw.keys().next().value); return { course: inflate(c.course), audio: c.audio };
 }
+// 公式コースを手元へ写して、制作画面で直せるようにする(運営用)
+export async function copyOfficial(m) { await fetchCourse(m); const c = raw.get(m.id), id = 'my-' + Date.now().toString(36); await projects.put({ id, updated: Date.now(), course: { ...c.course, id, from: m.id }, audio: c.audio, mime: m.mime || 'audio/mpeg' }); return id; }
 export async function importKoro(file) { const u = unpack(await file.arrayBuffer()), id = 'my-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); const p = { id, updated: Date.now(), course: { ...u.course, id }, audio: u.audio, mime: u.meta?.mime || 'audio/mpeg' }; await projects.put(p); return p; }
