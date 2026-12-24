@@ -1,6 +1,6 @@
 // 1つのコースから4段階の譜面を作る。曲の音の強さ(env)と構成(sections)が保存されているので、
 // 追加のデータなしで、いつ誰が作っても同じ譜面になる。NORMALは製作者が作ったものそのまま。
-import { generate, rate, toLevel, levelOf, DEFAULT_PARAMS } from './generator.js'; import { gradeOf, gradeMaster } from './grade.js'; import { lightUp } from './puzzle.js'; import { choreograph } from './choreo.js'; import { songBpm, mulberry, unpackGrid, FLOOR, OBJ, EVENTS } from './format.js'; import { solve, supported } from './rules.js';
+import { generate, rate, toLevel, levelOf, DEFAULT_PARAMS } from './generator.js'; import { gradeOf, gradeMaster, realOf } from './grade.js'; import { lightUp } from './puzzle.js'; import { choreograph } from './choreo.js'; import { songBpm, mulberry, unpackGrid, FLOOR, OBJ, EVENTS } from './format.js'; import { solve, supported } from './rules.js';
 export const DIFFS = [
   { id: 'e', name: 'EASY', key: '#e', mul: 0.8 }, { id: 'n', name: 'NORMAL', key: '', mul: 1 },
   { id: 'h', name: 'HARD', key: '#h', mul: 1.4 }, { id: 'x', name: 'EXPERT', key: '#x', mul: 1.9 },
@@ -8,6 +8,8 @@ export const DIFFS = [
 // MASTER。7レーン以上の幅広い道と、反転・透明化を使う、31以上の難易度。作り方は master.js。できた盤面そのものをコースファイルの c.master = { lanes, floor, obj, events } に入れておく。
 // これを持つ曲を公開すると、その曲にだけ5つ目の難易度として現れる。作るのは制作画面の「MASTER譜面」か tools/songs/master.mjs
 export const MASTER = { id: 'm', name: 'MASTER', key: '#m', mul: 2.6 }, MASTER_MIN = 31;
+// 画面での書き方。MASTERだけは別の階級として Ⅰ〜Ⅹ で表す(中の数字は31〜40のまま)。EXPERTは30を越えても数字のまま。lvTag は「Lv」付き
+export const ROMAN = [...'ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ'], lvTxt = (v, d) => v == null || v === '' ? '–' : d === 'm' && +v ? ROMAN[Math.max(0, Math.min(9, v - MASTER_MIN))] : String(v), lvHtml = (v, d) => { const t = lvTxt(v, d); return d === 'm' && t !== '–' ? `<var class="rn">${t}</var>` : t; } /* 数字の書体に太さをそろえる */, lvTag = (v, d) => (d === 'm' ? '' : 'Lv') + lvTxt(v, d);
 export const diffById = id => DIFFS.find(d => d.id === id) || (id === 'm' ? MASTER : DIFFS[1]);
 export const diffKey = (id, d) => id + (diffById(d).key || '');
 export const hasMaster = c => !!(c.master?.floor && c.master.lanes >= 7);
@@ -24,7 +26,7 @@ export const REVISE = { e: [], n: [], h: [], x: [], m: [] };
 export function shown(v, d, T = REVISE[d]) { if (!T?.length) return v; let i = 0; while (i < T.length - 2 && v > T[i + 1][0]) i++; const [a, p] = T[i], [b, q] = T[i + 1] || T[i]; return Math.max(1, Math.round(b === a ? v + p - a : p + (v - a) / (b - a) * (q - p))); }
 export const levelFor = (c, d) => shown(chartFor(c, d).level ?? 1, d); // 画面に出すレベルは必ずここか shown() を通す
 export const diffIx = id => 'enhxm'.indexOf(id), diffsOf = m => m?.ms ? [...DIFFS, MASTER] : DIFFS; // 曲の一覧情報から、選べる難易度を出す
-export const SCALE = 34, MAXLV = { m: 40 }; // m=MASTERは31以上 // レベルの測り方の版
+export const SCALE = 34, MAXLV = { x: 40, m: 40 }; // m=MASTERは31以上(表示は Ⅰ〜Ⅹ) // レベルの測り方の版
 const lim = v => Math.max(0, Math.min(1, v));
 // EASY は散歩道: 広い床、1マスずつのゆったりした動き、動かない物だけ
 function shape(p, k) { return { ...p, kind: 'stroll', level: Math.max(-3, Math.min(p.level * 0.45, 1.2) - k * 0.6), obstacles: p.obstacles * Math.max(0.1, 0.55 - k * 0.1), narrow: p.narrow * Math.max(0, 0.3 - k * 0.1), moving: 0, jumps: p.jumps * 0.7 }; }
@@ -43,8 +45,8 @@ export function leaps(g) { let n = 0; for (let r = 1; r < g.rows; r++) { if (g.r
 export function tune(c, tries = 60) { for (const _ of tuning(c, tries)) void _; return c; }
 export function* tuning(c, tries = 60) {
   c.fit = {}; const N = chartFor(c, 'n'); void N;
-  for (const d of ['h', 'x']) { const goal = Math.min(30, d === 'x' ? Math.max(target(c, d), chartFor(c, 'h').level + 4) : Math.max(target(c, d), (c.level || 1) + 2)), trick = d === 'x' ? lim((goal - 18) / 11) : 0, seed = (c.params?.seed || 1) * 31 + (d === 'x' ? 303 : 202); let p = d === 'x' ? lim((goal - 17) / 13) : lim((goal - 9) / 11), best = null, m = 0;
-    for (let i = 0; i < tries; i++) { const q = Math.max(-0.45, Math.min(1.6, p + ((i * 0.618) % 1 - 0.5) * (i < 8 ? 0.35 : 0.9) + m)), sd = seed + (i % 12) * 13, g = choreograph(c, { d, power: q, trick, seed: sd }), e = gradeOf(g).level - goal, s = Math.abs(e) + (g.issues.length + leaps(g)) * 9; m = Math.max(-0.5, Math.min(0.6, m - e * 0.03)); if (!best || s < best.s) best = { s, at: [Math.round(q * 1000) / 1000, sd] }; if (s < 0.45) break; yield d; }
+  for (const d of ['h', 'x']) { const goal = Math.min(d === 'x' && c.aim ? MAXLV.x : 30, d === 'x' ? Math.max(target(c, d), chartFor(c, 'h').level + 4) : Math.max(target(c, d), (c.level || 1) + 2)), lvOf = g => { const G = gradeOf(g); return d === 'x' ? realOf(G, g) : G.level; }, trick = d === 'x' ? lim((goal - 18) / 11) : 0, seed = (c.params?.seed || 1) * 31 + (d === 'x' ? 303 : 202); let p = d === 'x' ? lim((goal - 17) / 13) : lim((goal - 9) / 11), best = null, m = 0;
+    for (let i = 0; i < tries; i++) { const q = Math.max(-0.45, Math.min(1.6, p + ((i * 0.618) % 1 - 0.5) * (i < 8 ? 0.35 : 0.9) + m)), sd = seed + (i % 12) * 13, g = choreograph(c, { d, power: q, trick, seed: sd }), e = lvOf(g) - goal, s = Math.abs(e) + (g.issues.length + leaps(g)) * 9; m = Math.max(-0.5, Math.min(0.6, m - e * 0.03)); if (!best || s < best.s) best = { s, at: [Math.round(q * 1000) / 1000, sd] }; if (s < 0.45) break; yield d; }
     c.fit[d] = best.at; }
   yield 'e'; c.fit.e = easy(c, 1).at; charts(c).e = null; return c;
 }
@@ -72,7 +74,7 @@ export function chartFor(c, d = 'n') {
     const g = choreograph(c, { d, power: p, trick, seed: seed + (it >> 2) * 13 }), v = g.floatLv = rate(g, true), e = levelOf(v) - goal, s = Math.abs(e) + g.issues.length * 9; if (!best || s < best.s) best = { g, s }; if (s < 0.6) break;
     const dir = e > 0 ? -1 : 1; if (was && dir !== was) step *= 0.55; was = dir; p = Math.max(-0.4, Math.min(1.5, p + dir * step)); if (it % 4 === 3) { step = 0.2; was = 0; }
   }
-  const g = best.g; if (best.at) g.at = best.at; if (g.issues.length) return m[d] = c; const G = best.G || gradeOf(g); g.grade = G; g.level = Math.min(30, Math.max((d === 'x' ? chartFor(c, 'h').level : c.level || 1) + 1, Math.round(G.level))); return m[d] = g;
+  const g = best.g; if (best.at) g.at = best.at; if (g.issues.length) return m[d] = c; const G = best.G || gradeOf(g); g.grade = G; g.level = d === 'x' ? Math.min(MAXLV.x, Math.max(chartFor(c, 'h').level + 1, Math.round(realOf(G, g)))) : Math.min(30, Math.max((c.level || 1) + 1, Math.round(G.level))); return m[d] = g;
 }
 function easy(c, wide) {
   const base = c.floatLv, p = { ...DEFAULT_PARAMS, ...c.params }, top = Math.min(0.95, base * 0.72), g2 = (c.gen || 1) >= 2, goal = g2 ? Math.min(target(c, 'e'), Math.max(1, (c.level || 1) - 2)) : 0; let best = null;

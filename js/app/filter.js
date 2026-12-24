@@ -1,14 +1,14 @@
 // 曲の検索と縛り。縛りは解除するまで保存され、一覧・前後の移動・おまかせ・オートの連続再生のすべてに効く
 import { DIFFS, diffIx } from '../core/difficulty.js'; import { WORLDS } from '../core/format.js'; import { store, save } from './store.js'; import { $, $$, el, esc, ic } from './dom.js';
-export const SHORT = 40, LV = [1, 30], BP = [60, 240]; const none = () => ({ ai: false, short: false, lv: [...LV], bpm: [0, 500] });
-export const F = store.filter = { ...none(), ...store.filter }; let word = '';
+export const SHORT = 40, LV = [1, 36], BP = [60, 240]; const none = () => ({ ai: false, short: false, lv: [...LV], bpm: [0, 500] });
+export const F = store.filter = { ...none(), ...store.filter }; if (!F.v) { F.v = 2; if (F.lv[1] >= 30) F.lv[1] = LV[1]; } /* EXPERTの上限が30だったころの保存 */ let word = '';
 // 全角半角・大文字小文字・ひらがなカタカナの違いを無視する
 export const norm = s => String(s || '').normalize('NFKC').toLowerCase().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 96)).replace(/[\s・〜~_\-!！。、.]/g, '');
 const lvOn = () => F.lv[0] > LV[0] || F.lv[1] < LV[1], bpOn = () => F.bpm[0] > 0 || F.bpm[1] < 500;
 export const count = () => F.ai + F.short + lvOn() + bpOn(), active = () => count() > 0 || !!word;
-const lvAt = (m, i) => m.lv?.[i] ?? (i === 1 ? m.level : null), inLv = v => v != null && v >= F.lv[0] && v <= F.lv[1];
+const lvAt = (m, i) => m.lv?.[i] ?? (i === 1 ? m.level : null), inLv = v => v != null && v >= F.lv[0] && (v <= F.lv[1] || F.lv[1] === LV[1]);
 // レベル縛り中に選べる難易度。locked=まだ開いていない難易度かどうか
-export const allows = (m, d) => !lvOn() || inLv(lvAt(m, diffIx(d)));
+export const allows = (m, d) => !lvOn() || d !== 'm' && inLv(lvAt(m, diffIx(d))); // MASTERは別の階級なので、レベル縛り中は出さない
 // 希望の難易度が範囲の外なら、範囲に入る一番近い難易度へ寄せる
 export function diffIn(m, want, locked) {
   const w = diffIx(want), ok = DIFFS.map((q, i) => i).filter(i => !locked(m, DIFFS[i].id)); if (!lvOn()) return null; const a = ok.filter(i => inLv(lvAt(m, i))).sort((p, q) => Math.abs(p - w) - Math.abs(q - w)); return a.length ? DIFFS[a[0]].id : null;
@@ -20,7 +20,7 @@ export function pass(m, locked) {
 export const whyEmpty = (L, locked) => lvOn() && L.some(m => locked(m, 'x') && inLv(lvAt(m, 3))) ? 'この範囲のEXPERTは、同じ曲のHARDで60%まで進むと開きます。' : '条件を少し広げてみてください。';
 export const html = () => `<div class="bar2"><label class="find">${ic('find')}<input type="text" id="q" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="曲名・アーティストで探す" aria-label="曲名で検索"><button class="clr" aria-label="検索を消す" hidden>${ic('x')}</button></label><button class="tile sm fbtn" id="bfil" aria-expanded="false">${ic('funnel')}しぼる<i class="bdg" hidden></i></button></div><div class="locks" aria-live="polite" hidden></div><div class="fp" hidden></div>`;
 const bpS = v => v <= BP[0] ? 0 : v >= BP[1] ? 500 : v, bpV = v => Math.max(BP[0], Math.min(BP[1], v)), dual = (k, a, b, x, y) => `<div class="dual" data-dual="${k}"><i></i><input type="range" min="${a}" max="${b}" value="${x}" aria-label="下限"><input type="range" min="${a}" max="${b}" value="${y}" aria-label="上限"></div>`;
-const tx = { lv: () => F.lv[0] === F.lv[1] ? `Lv ${F.lv[0]}` : `Lv ${F.lv[0]} – ${F.lv[1]}`, bpm: () => F.bpm[0] <= 0 && F.bpm[1] >= 500 ? 'すべて' : F.bpm[0] <= 0 ? `〜 ${F.bpm[1]}` : F.bpm[1] >= 500 ? `${F.bpm[0]} 〜` : `${F.bpm[0]} – ${F.bpm[1]}` };
+const tx = { lv: () => F.lv[1] === LV[1] ? `Lv ${F.lv[0]} 〜` : F.lv[0] === F.lv[1] ? `Lv ${F.lv[0]}` : `Lv ${F.lv[0]} – ${F.lv[1]}`, bpm: () => F.bpm[0] <= 0 && F.bpm[1] >= 500 ? 'すべて' : F.bpm[0] <= 0 ? `〜 ${F.bpm[1]}` : F.bpm[1] >= 500 ? `${F.bpm[0]} 〜` : `${F.bpm[0]} – ${F.bpm[1]}` };
 // ch: 条件が変わった時に呼ぶ  n: いま何曲あるか
 export function mount({ change, size, sound }) {
   const pan = $('.fp'), btn = $('#bfil'), q = $('#q'), clr = $('.clr'), go = () => { save(); paint(); change(); };

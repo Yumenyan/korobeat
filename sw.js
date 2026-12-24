@@ -1,5 +1,5 @@
 // 一度開いた画面とコースはオフラインでも遊べるようにする。常に新しい版を優先し、つながらない時だけ控えを使う。
-const NAME = 'korobeat-v12';
+const NAME = 'korobeat-v13';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('korobeat-') && n !== NAME).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {

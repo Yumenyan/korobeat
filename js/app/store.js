@@ -10,9 +10,10 @@ export function record(id, r) {
   const o = rec(id), n = { ...o, plays: o.plays + 1, best: Math.max(o.best, r.progress), gems: Math.max(o.gems, r.gems), checks: Math.max(o.checks, r.checks), clears: o.clears + (r.clear ? 1 : 0), perfect: o.perfect || r.stars === 3, score: Math.max(o.score, r.score), combo: Math.max(o.combo, r.combo), stars: Math.max(o.stars, r.stars) };
   S.courses[id] = n; rev++; save(); return { newBest: r.progress > o.best + 0.0005, newScore: r.score > o.score, old: o, now: n };
 }
-// 前回のチェックポイント。譜面が作り直されていたら(sigが違ったら)使わない。クリアすると消える
-S.cp ||= {}; export const cpSig = c => { let g = 0; for (const r of c.obj) for (const o of r) if (o !== '.') g++; return `${c.rows}.${g}.${c.level}`; };
-export const cpGet = (key, c) => { const p = S.cp[key]; return p && (!c || p.sig === cpSig(c)) ? p : null; };
+// 前回のチェックポイント。譜面が作り直されていたら(sigが違ったら)使わない。レベルの数字だけの見直しでは消さない(3つ目が数字だけの古い控えは、列とジェムの数で見る)。クリアすると消える
+S.cp ||= {}; export const cpSig = c => { let g = 0, h = 7; for (let i = 0; i < c.rows; i++) { for (const o of c.obj[i]) { if (o !== '.') g++; h = h * 31 + o.charCodeAt(0) | 0; } for (const o of c.floor[i]) h = h * 31 + o.charCodeAt(0) | 0; } return `${c.rows}.${g}.h${(h >>> 0).toString(36)}`; };
+const same = (a, b) => a === b || /^\d+\.\d+\.\d+$/.test(a) && a.split('.', 2).join() === b.split('.', 2).join();
+export const cpGet = (key, c) => { const p = S.cp[key]; return p && (!c || same(p.sig, cpSig(c))) ? p : null; };
 export const cpPut = (key, c, r) => { if (r.clear) { if (S.cp[key]) { delete S.cp[key]; save(); } return; } if (r.checkRow == null) return; delete S.cp[key]; S.cp[key] = { row: r.checkRow, pc: Math.floor(r.checkRow / c.rows * 100), sig: cpSig(c), got: r.keep.got.filter(id => Math.floor(id / c.floor[0].length) <= r.checkRow), checks: r.keep.checks }; const k = Object.keys(S.cp); if (k.length > 250) delete S.cp[k[0]]; save(); };
 let rev = 0; export const revision = () => rev;
 let dbp; const db = () => dbp ||= new Promise((ok, ng) => { const q = indexedDB.open('korobeat', 1); q.onupgradeneeded = () => q.result.createObjectStore('projects', { keyPath: 'id' }); q.onsuccess = () => ok(q.result); q.onerror = () => ng(q.error); });

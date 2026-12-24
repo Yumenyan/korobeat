@@ -1,6 +1,6 @@
 // お知らせと予約公開。news/news.json を読み、時刻が来た新譜面を一覧へ加える。
 // 予約した .koro は暗号化して置いてあり、この画面は時刻が来るまで中身を開かない(鍵は同じファイルにあるので、ファイルを直接調べる人には見つけられる)
-import { store, save } from './store.js'; import { lib } from './library.js'; import { $, $$, esc, ic } from './dom.js';
+import { store, save } from './store.js'; import { lib } from './library.js'; import { $, $$, esc, ic } from './dom.js'; import { lvHtml } from '../core/difficulty.js';
 let A, H, data = { notices: [], drops: [] }, skew = 0, timer, poll; const N = store.news ||= { seen: [], open: [] }, TAG = { info: 'お知らせ', update: 'アップデート', event: 'イベント', song: '新譜面', fix: '不具合' };
 export const now = () => Date.now() + skew; const at = q => Date.parse(q.at) || 0, b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 export async function decode(k, bytes) { const u = new Uint8Array(bytes), key = await crypto.subtle.importKey('raw', b64(k), 'AES-GCM', false, ['decrypt']); return crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.subarray(0, 12) }, key, u.subarray(12)); }
@@ -20,7 +20,7 @@ const day = t => new Date(t).toLocaleString('ja-JP', { month: 'numeric', day: 'n
 export const list = () => [...data.notices.filter(n => at(n) <= now() && (!n.until || Date.parse(n.until) > now())), ...data.drops.filter(d => d.meta).map(d => ({ id: 'd-' + d.id, at: d.at, tag: 'song', title: d.master ? `「${d.meta.title}」にMASTER譜面が登場` : `新譜面「${d.meta.title}」を公開`, body: d.note || '', song: d.meta }))].sort((a, b) => at(b) - at(a));
 const soon = () => data.drops.filter(d => !isOpen(d) && d.tease).sort((a, b) => at(a) - at(b));
 export const unread = () => list().filter(n => !N.seen.includes(n.id)).length;
-const lvs = m => m.lv.map((v, i) => `<span class="lv d-${'enhxm'[i]}">${v}</span>`).join('');
+const lvs = m => m.lv.map((v, i) => `<span class="lv d-${'enhxm'[i]}">${lvHtml(v, 'enhxm'[i])}</span>`).join('');
 export function show() {
   const L = list(), S = soon(), fresh = new Set(L.filter(n => !N.seen.includes(n.id)).map(n => n.id)); H.openSheet(`<header><h2>お知らせ</h2><button class="tile sq close" aria-label="閉じる">${ic('x')}</button></header>${S.map(d => `<div class="nsoon"><i>${ic('lock')}</i><div><b>${esc(d.tease)}</b><small>${day(at(d))} 公開</small></div><em data-cd="${at(d)}"></em></div>`).join('')}<div class="nws">${L.map(n => `<article class="${fresh.has(n.id) ? 'new' : ''}"><header><span class="tg t-${esc(n.tag || 'info')}">${TAG[n.tag] || TAG.info}</span><time>${day(at(n))}</time></header><h3>${esc(n.title)}</h3>${n.body ? `<p>${esc(n.body).replace(/\n/g, '<br>')}</p>` : ''}${n.song ? `<div class="nsg">${lvs(n.song)}<button class="tile pri" data-go="${esc(n.song.id)}">${ic('play')}この曲を選ぶ</button></div>` : ''}</article>`).join('') || '<p class="note c">いまはお知らせがありません。</p>'}</div>`, 'wide');
   N.seen = [...new Set([...N.seen, ...L.map(n => n.id)])].slice(-300); save(); H.changed(); $$('.nws [data-go]').forEach(b => b.onclick = () => { A.audio.ui('go'); A.closeSheet(true); H.goto(lib.official.find(m => m.id === b.dataset.go)); });
