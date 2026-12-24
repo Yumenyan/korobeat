@@ -17,5 +17,14 @@
    "until": "2026-12-25T01:31:00.000Z"
   }
  ],
- "drops": []
+ "drops": [
+  {
+   "id": "6f62ca2864",
+   "at": "2026-12-25T01:31:00.000Z",
+   "file": "6f62ca2864.bin",
+   "k": "CsQWcONPTCdWCpFm/XGmdgc/AYYq29pwf1l+JygZgFc=",
+   "m": "EBPSQhUcM0UzOQ68Q0glooDrrQo3HjZ9gMoRqJ4UNnKWXrha4oE3MewqzmxBpXC03VE2uSm5MsAbo0oKD0IUcmYYeIsPn6ilZ5b7zpNiQa23Dx5AcJ5MFa0q0NBWBVp5XJsDnePuTWaeTMSG7rGiIyVYgIME7BYlONqCK1fguldHLZNa+TDho1ICMb9MaWfbvWlqsM0Wp6g2htnjuYdWN5wyTjOYaPxz0whk+TTnbwSwpKF2IC9J3CWlern9lO9R8cSkxLRqYzzrpMEfX8qw2frFH7Ck8cqJkYLg1u7czNvE2VrH2Dg1fG7FWLYcW34ZyuVQKYdwqzGSdBovdg/TEDXPJbwzI7OD2IeSRXgbYNfwBJF3H7bc7W1oK/27VmI/12ehqsUsjeyXrhuy852HPQmjwJ5fFPeO/atYIvifY8wOSanKfU89yl313U6jvRdO/ei7GGP8T9v6jnSeJjJxjCkRnf1JFWjz9uTGPsyLNj1XAFOi9AHDJEJf+zeAWgxylJrLYxbYAaBh91KcSd4m78E/FCWnZjrxU7xb8GKYcMivmZe+9uDEviqSGv34N/mF",
+   "tease": "MASTER、解禁。"
+  }
+ ]
 }
