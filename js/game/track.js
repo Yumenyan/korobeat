@@ -37,7 +37,7 @@ function tileMaterial(def) {
 export class Track {
   constructor(def, env, course, quality) {
     this.def = def; this.g = new T.Group(); this.sig = null; this.taken = new Set(); this.quality = quality;
-    const tg = def.tile.geo ? def.tile.geo() : new RoundedBoxGeometry(1, 0.34, 1, 2, 0.05); tg.translate(0, -0.17, 0); this.N = (VIEW + BACK + 34) * LANES;
+    const tg = def.tile.geo ? def.tile.geo() : new RoundedBoxGeometry(1, 0.34, 1, quality > 1 ? 2 : 1, 0.05); tg.translate(0, -0.17, 0); this.N = (VIEW + BACK + 34) * LANES;
     this.tiles = new T.InstancedMesh(tg, tileMaterial(def), this.N); this.aI = new T.InstancedBufferAttribute(new Float32Array(this.N * 4), 4).setUsage(T.DynamicDrawUsage); tg.setAttribute('aI', this.aI); this.tiles.instanceColor = new T.InstancedBufferAttribute(new Float32Array(this.N * 3), 3); this.tiles.receiveShadow = true; this.tiles.castShadow = quality > 0; this._add(this.tiles);
     this.ca = new T.Color(def.tile.a); this.cb = new T.Color(def.tile.b); this.cc = [def.tile.a2 ?? def.tile.a, def.tile.b2 ?? def.tile.b].map(c => new T.Color(c));
     const sk = def.skins(), mat = def.propMat ? def.propMat() : propMat({ rough: 0.55, glow: 2.4 }); this.mat = mat; this.im = {};
