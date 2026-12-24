@@ -1,7 +1,7 @@
 import { Engine, LOAD } from '../game/engine.js'; import { AudioSys } from '../game/audio.js'; import { Session } from '../game/session.js'; import { SKINS } from '../game/skins.js'; import { TRAILS } from '../game/trails.js'; import { WORLD_DEFS } from '../game/worlds/index.js'; import { T } from '../game/patch.js';
 import { WORLDS, showBpm } from '../core/format.js'; import { DIFFS, diffKey, chartFor, mirror, countGems } from '../core/difficulty.js'; import { store, save, rec, record, totalGems, projects } from './store.js'; import { lib, loadOfficial, loadCustom, fetchCourse, importKoro } from './library.js'; import { $, $$, el, esc, ic, toast, cur, loot } from './dom.js'; import * as M from './meta.js'; import * as home from './home.js'; import { wear, emblems, logo } from './skin.js';
 const canvas = $('#gl'), ui = $('#ui'), pad = $('#pad'), Q = { low: 0, mid: 1, high: 2 }, touchy = matchMedia('(pointer:coarse)').matches;
-const VER = 'v4';
+const VER = 'v5';
 const app = window.__app = { mode: 'boot', cur: null, tab: 'official', loaded: null, ses: null };
 // 「自動」は中くらいから始める。強いGPUだとわかる時だけ「高」から
 const strong = () => { try { const g = document.createElement('canvas').getContext('webgl2'), x = g.getExtension('WEBGL_debug_renderer_info'), n = x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''; g.getExtension('WEBGL_lose_context')?.loseContext(); return /RTX|Radeon RX|GTX 1[06]\d\d/i.test(n); } catch { return false; } };
@@ -216,7 +216,7 @@ function tick(now) {
   else if (app.mode === 'studio') app.studioFrame?.(dt);
 }
 // 描き始める前に、端末が元々どの間隔で画面を更新するかを測っておく
-{ let p = 0; const f = t => { if (p) pace.v.push(t - p); p = t; if (pace.v.length < 24) return requestAnimationFrame(f); const v = pace.v.sort((a, b) => a - b); if (v[5] > 30 && v[18] < 36) pace.goal = 1 / 30; requestAnimationFrame(loop); }; requestAnimationFrame(f); }
+{ let p = 0, on = false; const go = () => { if (on) return; on = true; lt = performance.now(); requestAnimationFrame(loop); }; const f = t => { if (on) return; if (p) pace.v.push(t - p); p = t; if (pace.v.length < 20) return requestAnimationFrame(f); const v = pace.v.sort((a, b) => a - b); if (v[4] > 30 && v[15] < 36) pace.goal = 1 / 30; go(); }; requestAnimationFrame(f); setTimeout(go, 1000); /* 測り切れなくても1秒で描き始める */ }
 
 // ---------- 起動 ----------
 (async () => {
