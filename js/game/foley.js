@@ -18,7 +18,7 @@ const MAT = {
   library: { o: 'triangle', p: [[1, 0.9, 0.5], [2, 0.35, 0.3], [4, 0.14, 0.12]], n: [1900, 1, 0.55, 0.03], w: 2100, b: 82 }, // 小さなピアノと頁
   circus: { o: 'triangle', p: [[1, 0.8, 0.3], [2.4, 0.35, 0.22], [4.8, 0.2, 0.1]], n: [3200, 0.7, 0.95, 0.06], w: 2300, b: 98 }, // 鐘と小太鼓
 };
-const SOLID = 'RDSOHPB';
+const SOLID = 'RDSOHPBA';
 // 譜面。r=鳴る列 k=種類 v=強さ(0〜1) x=左右 q=音程を取る列
 export function score(c) {
   const R = c.rows, sub = c.timing.sub, half = Math.max(1, sub >> 1), e = c.env || {}, rt = c.route || [], ry = c.routeY || [], cue = new Map();
@@ -49,13 +49,14 @@ export function pitchAt(a, c, r) { // その列で鳴っている主旋律の高
   const t = c.tune; if (t) for (let q = r; q >= Math.max(0, r - 6); q--) { const ch = t[q]; if (ch && ch !== '.') return 440 * Math.pow(2, (parseInt(ch, 36) + BASE - 69) / 12); }
   return a.note(Math.round((c.env.pitch?.[r] ?? 0.5) * 7), 4);
 }
-const LOUD = { P: 0.75, R: 1, D: 0.95, S: 1, O: 0.9, B: 1, t: 0.8, c: 0.7, u: 0.6, m: 0.55, r: 0.7, d: 0.65, G: 0.9, H: 1, T: 0.95, W: 0.9 };
+const LOUD = { A: 0.9, P: 0.75, R: 1, D: 0.95, S: 1, O: 0.9, B: 1, t: 0.8, c: 0.7, u: 0.6, m: 0.55, r: 0.7, d: 0.65, G: 0.9, H: 1, T: 0.95, W: 0.9 };
 // 1つ鳴らす。t=いまから何秒後か
 export function strike(a, c, { k, v, x, q }, t) {
   const M = MAT[c.world] || MAT.garden, g = LOUD[k] * v * 1.4 * (M.up || 1), pan = Math.max(-0.7, Math.min(0.7, x * 0.35)), at = { t, pan, bus: 1 };
   const hit = (f, z = 1, len = 1) => { while (f < 330) f *= 2; while (f > 1400) f /= 2; for (const [m, s, d] of M.p) if (f * m < 12000) a.tone(f * m, { ...at, d: d * len, type: M.o, g: 0.2 * g * z * s, a: 0.0015, rev: s > 0.6, f2: M.bend ? f * m * M.bend : undefined }); }, tick = (z = 1) => a.hiss({ ...at, d: M.n[3] + 0.02, f: M.n[0], q: M.n[1], g: 0.42 * g * z * M.n[2] }), whoosh = (d, f, f2, z = 1) => a.hiss({ ...at, t: Math.max(0, t - d * 0.6), d, f, f2, q: 1.4, g: 0.24 * g * z }), thump = (z = 1, m = 1) => a.tone(M.b * 2.1 * m, { ...at, d: 0.24, f2: M.b * 0.5 * m, g: 0.42 * g * z, a: 0.002 }), f = pitchAt(a, c, q);
   switch (k) {
     case 'P': hit(f, 0.8, 0.7); tick(0.8); break;
+    case 'A': whoosh(0.14, M.w * 1.5, M.w * 0.8); hit(f * 2, 0.7, 0.8); break;
     case 'R': hit(f); hit(f * 2, 0.45, 0.6); tick(); break;
     case 'D': whoosh(0.18, M.w * 0.6, M.w * 1.8); hit(f, 0.9); break;
     case 'S': whoosh(0.34, M.w * 0.5, M.w * 1.5, 1.4); hit(f / 2, 0.9, 1.2); break;

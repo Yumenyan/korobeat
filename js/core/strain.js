@@ -7,7 +7,7 @@
 //  仕掛けの多さ: 道の脇でなくても、見えている仕掛けの数と種類が多いほど、どれが当たるのかを見分ける手間が増える
 //  見づらさ: 起伏や曲がりで先が隠れる、跳んだ先が見えないまま着地がずれる、行き止まりの脇道にだまされる
 import { FLOOR, LANES, laneX, OBJ } from './format.js'; import { hitAt, solve, supported, BALL_R } from './rules.js';
-const SUDDEN = { R: 1, D: 1.15, S: 1.35, O: 0.95, H: 0.75, m: 0.9, r: 0.85, c: 0.3 }, CROWD = { R: 1, D: 1.1, S: 1.25, O: 1, H: 0.85, P: 0.4, B: 0.3, c: 0.15, m: 0.25, r: 0.3 }, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const SUDDEN = { R: 1, D: 1.15, S: 1.35, O: 0.95, H: 0.75, m: 0.9, r: 0.85, c: 0.3, n: 1.25, v: 1.1 }, CROWD = { A: 0.35, n: 0.4, v: 0.4, R: 1, D: 1.1, S: 1.25, O: 1, H: 0.85, P: 0.4, B: 0.3, c: 0.15, m: 0.25, r: 0.3 }, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const AGILE = { move: 0.8, half: 1, idle: 0.22 }; // move=動き1マス毎秒の重さ idle=まったく動かなくてよい時に残す、仕掛けの重さの割合
 export function strain(c) {
   if (!c.route || c.route.length !== c.rows) { const s = solve(c); c.route = s.route; c.routeY = s.routeY; }

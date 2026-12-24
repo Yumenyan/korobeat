@@ -3,9 +3,15 @@ import { Post } from './post.js'; import { Env } from './env.js'; import { Track
 const lerp = (a, b, t) => a + (b - a) * t, damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
 // 描く細かさの段階。mp=画素数の上限(百万) ms=輪郭のなめらかさ sh=影を描き直す間隔(コマ)。画面の大きさや密度によらず、負荷がそろうように画素数で決める
 export const LOAD = [{ mp: 3.4, ms: 4, sh: 1 }, { mp: 1.8, ms: 2, sh: 2 }, { mp: 1.3, ms: 2, sh: 2 }, { mp: 0.95, ms: 2, sh: 2 }, { mp: 0.7, ms: 2, sh: 2 }, { mp: 0.48, ms: 0, sh: 2 }];
+// 演出の強さ。bloom=光のにじみ th=にじませ始める明るさの上乗せ soft=まぶしい所の残し方 beat=拍ごとの脈動 kick=画面の押し出し parts=火花や舞う粒の数 deco=道の脇の大きな飾りの数
+export const FX = {
+  calm: { bloom: 0.36, th: 0.35, soft: 0.3, sat: 0.84, beat: 0.28, kick: 0.25, flash: 0, ca: 0, shake: 0.35, tilt: 0.4, bend: 0.65, parts: 0.4, deco: 0.5 },
+  std: { bloom: 0.68, th: 0.12, soft: 0.65, sat: 0.97, beat: 0.62, kick: 0.6, flash: 0.4, ca: 0.5, shake: 0.7, tilt: 0.7, bend: 0.85, parts: 0.75, deco: 1 },
+  rich: { bloom: 1, th: 0, soft: 1, sat: 1, beat: 1, kick: 1, flash: 1, ca: 1, shake: 1, tilt: 1, bend: 1, parts: 1, deco: 1 },
+};
 export class Engine {
   constructor(canvas, quality = 2, load = [3, 1, 0][quality]) {
-    this.load = load; this.nf = 0;
+    this.load = load; this.nf = 0; this.fxk = FX.calm;
     this.r = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', alpha: false, stencil: false }); this.r.outputColorSpace = T.LinearSRGBColorSpace; this.r.toneMapping = T.NoToneMapping; this.r.autoClear = false; this.r.shadowMap.type = T.PCFShadowMap; this.r.info.autoReset = false;
     this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(50, 1, 0.1, 400); this.post = new Post(this.r); this.fx = new Particles(); this.scene.add(this.fx.im); this.canvas = canvas; this.time = 0; this.motion = 1; this.cs = { x: 0, y: 0, curve: 0, hill: 0, tilt: 0, zoom: 0, mood: 0 }; this.shake = 0; this.kick = 0; this.sig = { beat: 0, beats: 0, mood: 0 }; this.rip = 0; this.camMode = 'play'; this.w = this.h = 0; this.setQuality(quality);
   }
@@ -22,7 +28,7 @@ export class Engine {
   hue(h) { const a = (h || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), k = (1 - c) / 3, q = Math.sqrt(1 / 3) * s; this.post.u.hue && this.post.u.hue.value.set(c + k, k - q, k + q, k + q, c + k, k - q, k - q, k + q, c + k); }
   ripple(x, z, w = 1) { G.uRip.value[this.rip = (this.rip + 1) % 3].set(x, z, 0, w); }
   burst(kind, x, y, z) {
-    const c = new T.Color(this.def.accent), C = k => [c.r * k, c.g * k, c.b * k], R = Math.random, f = this.fx, v = this.course.tileLen * this.course.timing.rowsPerSec(0);
+    const c = new T.Color(this.def.accent), C = k => [c.r * k, c.g * k, c.b * k], R = Math.random, fx = this.fx, pk = this.fxk.parts, f = { emit: (n, g) => fx.emit(Math.max(3, Math.round(n * pk)), g) }, v = this.course.tileLen * this.course.timing.rowsPerSec(0);
     if (kind === 'gem') f.emit(14, o => { const a = R() * 6.28, s = 1.5 + R() * 3; Object.assign(o, { x, y, z, vx: Math.cos(a) * s, vy: 1 + R() * 3.5, vz: Math.sin(a) * s - v * 0.75, s: 0.04 + R() * 0.05, life: 0.35 + R() * 0.35, c: C(2.5 + R() * 2), g: 6 }); });
     if (kind === 'land') f.emit(12, (o, i) => { const a = i / 12 * 6.28, s = 2 + R() * 1.5; Object.assign(o, { x, y: 0.05, z, vx: Math.cos(a) * s, vy: 0.8 + R(), vz: Math.sin(a) * s - v * 0.5, s: 0.03 + R() * 0.045, life: 0.4, c: C(1.6), g: 5 }); });
     if (kind === 'check') f.emit(60, (o, i) => { const a = i / 60 * 6.28 * 3, s = 2.5 + R() * 4; Object.assign(o, { x, y, z, vx: Math.cos(a) * s, vy: 2 + R() * 5, vz: Math.sin(a) * s - v * 0.8, s: 0.05 + R() * 0.07, life: 0.7 + R() * 0.6, c: i % 3 ? C(3) : [3, 3, 3], g: 7 }); });
@@ -32,19 +38,19 @@ export class Engine {
   // st: {pos, x, y, on, vis, dead, freeze, flat}
   frame(dt, st) {
     const c = this.course; if (!c || !this.w) return; dt = Math.min(dt, 0.1); this.time += dt; const S = this.cs, sub = c.timing.sub, pos = st.pos, L = c.tileLen, z = -pos * L, snap = this.snap || Math.abs(pos - (this.lp ?? pos)) > sub * 4; this.lp = pos; this.snap = false; const bt = pos / sub, bi = Math.floor(bt), fr = bt - bi, br = bi * sub, amp = br >= 0 && br < c.rows ? 0.35 + 0.65 * (c.env.low[br] || 0) : 0.35, sg = this.sig, rI = Math.max(0, Math.min(c.rows - 1, Math.floor(pos)));
-    const play = pos > -sub * 4 && pos < c.rows + sub * 2; sg.beat = play ? Math.exp(-fr * 4.2) * amp : 0; sg.beats = bt; for (const k of ['curve', 'hill', 'tilt', 'zoom', 'mood']) { const v = this.eventAt(k, k === 'mood' ? pos + sub : pos + sub * 2); S[k] = snap ? v : damp(S[k], v, k === 'mood' ? 2.6 : 1.3, dt); } sg.mood = S.mood; sg.viewH = this.pxH;
+    const play = pos > -sub * 4 && pos < c.rows + sub * 2; const F = this.fxk; sg.parts = F.parts; sg.deco = F.deco; sg.beat = play ? Math.exp(-fr * 4.2) * amp * F.beat : 0; sg.beats = bt; for (const k of ['curve', 'hill', 'tilt', 'zoom', 'mood']) { const v = this.eventAt(k, k === 'mood' ? pos + sub : pos + sub * 2); S[k] = snap ? v : damp(S[k], v, k === 'mood' ? 2.6 : 1.3, dt); } sg.mood = S.mood; sg.viewH = this.pxH;
     const f = this.byType.flash; if (f && !snap && play && this.fpos !== undefined) for (const e of f) if (e[0] > this.fpos && e[0] <= pos) this.kick = Math.max(this.kick, e[2]); this.fpos = pos;
-    G.uTime.value = this.time; G.uBeat.value = sg.beat; G.uMood.value = S.mood; G.uLow.value = damp(G.uLow.value, c.env.low[rI] || 0, 14, dt); G.uHigh.value = damp(G.uHigh.value, c.env.high[rI] || 0, 14, dt); G.uBall.value.set(st.x, st.y, z, st.vis === false ? 0 : 1); for (const r of G.uRip.value) { r.z += dt; if (r.z > 3) r.w = 0; }
-    const mo = this.motion; G.uBend.value.set((S.curve + 0.18 * Math.sin(bt * 0.13)) * 0.0021 * mo, (-0.34 + S.hill * 0.75) * 0.0013 * mo);
-    const cam = this.cam, a = cam.aspect, hf = a < 1 ? 0.4 : lerp(0.4, 0.62, Math.min(1, a - 1)); cam.fov = 2 * Math.atan(Math.max(Math.tan(hf) / a, Math.tan(0.43))) * 57.2958 + this.kick * 5 * mo - sg.beat * 0.35 * mo; const tall = Math.max(0, 1 - a);
-    S.x = snap ? st.x : damp(S.x, st.x, 7, dt); S.y = snap ? 0 : damp(S.y, Math.max(0, st.y), 6, dt); this.shake = Math.max(0, this.shake - dt * 2.6); this.kick = damp(this.kick, 0, 3.2, dt); const sh = this.shake * this.shake * 0.35 * mo, nx = Math.sin(this.time * 71) * sh, ny = Math.sin(this.time * 83 + 2) * sh, zm = 1 + S.zoom * 0.14 * mo + tall * 0.06;
+    G.uTime.value = this.time; G.uBeat.value = sg.beat; G.uMood.value = S.mood; G.uLow.value = damp(G.uLow.value, (c.env.low[rI] || 0) * F.beat, 14, dt); G.uHigh.value = damp(G.uHigh.value, (c.env.high[rI] || 0) * F.beat, 14, dt); G.uBall.value.set(st.x, st.y, z, st.vis === false ? 0 : 1); for (const r of G.uRip.value) { r.z += dt; if (r.z > 3) r.w = 0; }
+    const mo = this.motion; G.uBend.value.set((S.curve + 0.18 * Math.sin(bt * 0.13)) * 0.0021 * mo * F.bend, (-0.34 + S.hill * 0.75) * 0.0013 * mo * F.bend);
+    const cam = this.cam, a = cam.aspect, hf = a < 1 ? 0.4 : lerp(0.4, 0.62, Math.min(1, a - 1)); cam.fov = 2 * Math.atan(Math.max(Math.tan(hf) / a, Math.tan(0.43))) * 57.2958 + this.kick * 5 * mo * F.kick - sg.beat * 0.35 * mo; const tall = Math.max(0, 1 - a);
+    S.x = snap ? st.x : damp(S.x, st.x, 7, dt); S.y = snap ? 0 : damp(S.y, Math.max(0, st.y), 6, dt); this.shake = Math.max(0, this.shake - dt * 2.6); this.kick = damp(this.kick, 0, 3.2, dt); const sh = this.shake * this.shake * 0.35 * mo * F.shake, nx = Math.sin(this.time * 71) * sh, ny = Math.sin(this.time * 83 + 2) * sh, zm = 1 + S.zoom * 0.14 * mo + tall * 0.06;
     if (this.camMode === 'menu') { const t = this.time * 0.16; cam.position.set(S.x * 0.3 + Math.sin(t) * 2.6, 3.3 + Math.sin(t * 1.3) * 0.7, z + 7.6); cam.lookAt(S.x * 0.2 - Math.sin(t) * 0.8, 0.9, z - 9); }
     else if (this.camMode === 'clear') { this.clearT = (this.clearT || 0) + dt; const t = this.clearT * 0.5 + 0.2, q = Math.min(1, this.clearT); cam.position.set(Math.sin(t) * 5.4 * q + S.x, 4.8 - q * 1.6, z + Math.cos(t) * 5.8); cam.lookAt(S.x * 0.6, 0.7, z - 2 * (1 - q)); }
-    else { cam.position.set(S.x * 0.42 + nx, (4.35 + S.y * 0.42) * zm + ny, z + 6.9 * zm); cam.lookAt(S.x * 0.42 + nx * 0.5, 0.35 + S.y * 0.3, z - 9.2 - tall * 1.2); cam.rotateZ(S.tilt * 0.13 * mo); }
+    else { cam.position.set(S.x * 0.42 + nx, (4.35 + S.y * 0.42) * zm + ny, z + 6.9 * zm); cam.lookAt(S.x * 0.42 + nx * 0.5, 0.35 + S.y * 0.3, z - 9.2 - tall * 1.2); cam.rotateZ(S.tilt * 0.13 * mo * F.tilt); }
     const vo = this.camMode === 'menu' && a > 1.15 && !this.noShift ? 0.21 : 0; this.vo = damp(this.vo || 0, vo, 5, dt); if (this.vo > 0.002) cam.setViewOffset(this.w, this.h, -this.vo * this.w, 0, this.w, this.h); else if (cam.view) cam.clearViewOffset(); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     this.ball.update(st.x, st.y, z, dt, st.vis !== false, st.shield ? 0.75 : st.guard ? 0.2 : 0); this.track.update(pos, this.time, { x: st.x, on: st.on && st.vis !== false }, sg, { flat: st.flat }); this.env.update(cam, z, this.time, dt, sg); this.fx.update(dt);
-    const u = this.post.u; u.time.value = this.time; u.expo.value = this.expo * (1 + sg.beat * 0.025); u.ca.value = (this.kick * 0.05 + this.shake * 0.05) * mo; const fl = this.kick * 0.22 * (mo < 1 ? 0.4 : 1), ac = this.acc ||= new T.Color(); ac.set(this.def.accent); u.flash.value.setRGB(ac.r * fl, ac.g * fl, ac.b * fl); u.bloom.value = this.def.post.bloom * (1 + sg.beat * 0.22 + this.kick * 0.4); u.grain.value = 0.018; u.dark.value = damp(u.dark.value, (this.dark || 0) * (this.camMode === 'clear' ? 0 : 1), 3, dt); this.hue(c.hue);
+    const u = this.post.u; u.time.value = this.time; u.expo.value = this.expo * (1 + sg.beat * 0.025); u.ca.value = (this.kick * 0.05 + this.shake * 0.05) * mo * F.ca; const fl = this.kick * 0.22 * (mo < 1 ? 0.4 : 1) * F.flash, ac = this.acc ||= new T.Color(); ac.set(this.def.accent); u.flash.value.setRGB(ac.r * fl, ac.g * fl, ac.b * fl); u.bloom.value = this.def.post.bloom * F.bloom * (1 + sg.beat * 0.22 + this.kick * 0.4 * F.kick); u.soft.value = F.soft; u.sat.value = this.def.post.sat * F.sat; u.grain.value = 0.018; u.dark.value = damp(u.dark.value, (this.dark || 0) * (this.camMode === 'clear' ? 0 : 1), 3, dt); this.hue(c.hue);
     const sm = this.r.shadowMap; sm.autoUpdate = snap || this.nf++ % LOAD[this.load].sh === 0;
-    this.r.info.reset(); this.post.render(this.scene, cam, this.def.post.th); sm.autoUpdate = true; // 縮小画像やカプセルの画面も同じ描画装置を使うので戻しておく
+    this.r.info.reset(); this.post.render(this.scene, cam, this.def.post.th + F.th); sm.autoUpdate = true; // 縮小画像やカプセルの画面も同じ描画装置を使うので戻しておく
   }
 }

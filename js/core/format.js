@@ -12,6 +12,8 @@ export const FLOOR = {
   'K': { name: '大跳躍板', hint: '4拍ぶん滑空する', jump: 4, h: 3.3 },
   'c': { name: '崩れる床', hint: '通過した直後に崩れ落ちる' },
   'r': { name: '現れる床', hint: '到達の少し前にせり上がる' },
+  'n': { name: '遅れ床', hint: '乗る直前まで沈んでいる。見てからでは間に合わないので、場所を覚えて渡る', late: 1 },
+  'v': { name: '幻の床', hint: '乗れそうに見えるが、直前に消えて落ちる。かすかに揺れている', ghost: 1 },
   'm': { name: '動く床', hint: '拍ごとに左右へ動き、到達前に定位置へ収まる' },
 };
 // 置きもの。hw=当たり半幅, lo/hi=当たりの高さ
@@ -26,6 +28,7 @@ export const OBJ = {
   'h': { name: '背後プレス', hint: '通過した直後に落ちる演出。当たらない' },
   'S': { name: '振り子', hint: '2拍周期で揺れ、到達時にこのレーンへ来る', hw: 0.38, lo: 0, hi: 9, solid: 1 },
   'O': { name: 'ローラー', hint: '前から転がってくる', hw: 0.4, lo: 0, hi: 1.0, solid: 1 },
+  'A': { name: '浮き壁', hint: '跳んでいる高さに浮かぶ。空中でも左右に避けないと当たる', hw: 0.42, lo: 0, hi: 9, solid: 1 },
   'B': { name: '低い柵', hint: 'ジャンプで飛び越える', hw: 0.5, lo: 0, hi: 0.5, solid: 1 },
   'G': { name: 'ゲート', hint: 'くぐると光る門。中央レーンに置く。当たらない' },
   'T': { name: '大柱', hint: '両脇から巨大な柱が拍に合わせて突き上がる。列ならどこに置いても同じ。当たらない' },
@@ -131,7 +134,7 @@ export function metaOf(c, extra = {}) {
     v: FORMAT, id: c.id, title: c.title, artist: c.artist || '', author: c.author || '', world: c.world,
     level: c.scale ? c.level || 1 : Math.min(30, Math.round((c.level || 1) * 2.4)), bpm: Math.round(songBpm(m) * 100) / 100, seconds: Math.round(t.rowToTime(rows) - t.rowToTime(0)),
     gems: (obj.match(/\*/g) || []).length, checks: (obj.match(/C/g) || []).length,
-    hue: c.hue || 0, order: c.order ?? 1000, desc: c.desc || '', ...extra,
+    hue: c.hue || 0, order: c.order ?? 1000, desc: c.desc || '', ...(c.tune || c.ai ? { ai: 1 } : {}), ...extra,
   };
 }
 

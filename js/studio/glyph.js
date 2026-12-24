@@ -1,5 +1,5 @@
 // タイル・仕掛けの2D記号(タイムラインとパレット共通)
-export const FC = { '#': '#e9e4d6', '+': '#ffcf45', j: '#38d0c0', J: '#ff7fa8', K: '#ff9d2e', c: '#c99a72', r: '#a9b8ff', m: '#8fd3ff' };
+export const FC = { '#': '#e9e4d6', '+': '#ffcf45', j: '#38d0c0', J: '#ff7fa8', K: '#ff9d2e', c: '#c99a72', r: '#a9b8ff', m: '#8fd3ff', n: '#7c8ee0', v: '#5b5578' };
 export const EVC = { curve: '#6fd0ff', hill: '#9be36b', tilt: '#ffb35c', zoom: '#c79bff', mood: '#ff7fa8', flash: '#ffe14a' };
 export function drawFloor(x, ch, X, Y, W, H) {
   if (ch === '.') return; x.fillStyle = FC[ch]; const g = Math.min(1.5, W * 0.06); x.beginPath(); x.roundRect(X + g, Y + g, W - g * 2, H - g * 2, Math.min(4, W * 0.18)); x.fill(); if (W < 11) return; x.strokeStyle = x.fillStyle = 'rgba(20,24,40,.78)'; x.lineWidth = Math.max(1.4, W * 0.075); x.lineCap = x.lineJoin = 'round'; const cx = X + W / 2, cy = Y + H / 2, s = Math.min(W, H) * 0.24; x.beginPath();
@@ -10,6 +10,7 @@ export function drawObj(x, o, X, Y, W, H) {
   if (o === '.') return; const cx = X + W / 2, cy = Y + H / 2, s = Math.min(W * 0.46, H * 0.36); x.lineWidth = Math.max(1.5, s * 0.22); x.lineJoin = x.lineCap = 'round'; const red = '#e0364a'; x.fillStyle = red; x.strokeStyle = '#fff'; const P = pts => { x.beginPath(); pts.forEach(([a, b], i) => i ? x.lineTo(cx + a * s, cy + b * s) : x.moveTo(cx + a * s, cy + b * s)); x.closePath(); }, C = (r, c) => { x.beginPath(); x.arc(cx, cy, s * r, 0, 7); c && x.closePath(); };
   switch (o) {
     case '*': x.fillStyle = '#ffb800'; x.strokeStyle = '#5a3a00'; P([[0, -1], [0.75, -0.2], [0, 1], [-0.75, -0.2]]); x.fill(); x.stroke(); break; case 'C': C(0.95); x.fillStyle = '#7b4dff'; x.fill(); x.stroke(); C(0.35); x.fillStyle = '#fff'; x.fill(); break;
+    case 'A': x.beginPath(); x.roundRect(cx - s * 0.95, cy - s * 0.95, s * 1.9, s * 1.35, s * 0.15); x.fill(); x.stroke(); P([[-0.6, 0.95], [0.6, 0.95]]); x.stroke(); break;
     case 'P': x.beginPath(); x.roundRect(cx - s * 0.8, cy - s * 0.8, s * 1.6, s * 1.6, s * 0.3); x.fill(); x.stroke(); break; case 'R': P([[0, -1], [0.95, 0.8], [-0.95, 0.8]]); x.fill(); x.stroke(); break; case 'D': x.beginPath(); x.roundRect(cx - s * 0.6, cy - s, s * 1.2, s * 1.1, s * 0.2); x.fill(); x.stroke(); P([[-0.45, 0.45], [0.45, 0.45], [0, 1.05]]); x.fill(); x.stroke(); break;
     case 'H': case 'h': x.globalAlpha = o === 'h' ? 0.45 : 1; P([[-0.3, -1], [0.3, -1], [0.3, 0], [0.95, 0], [0.95, 0.9], [-0.95, 0.9], [-0.95, 0], [-0.3, 0]]); x.fill(); x.stroke(); x.globalAlpha = 1; break;
     case 'S': x.strokeStyle = red; x.beginPath(); x.moveTo(cx - s, cy - s); x.lineTo(cx + s * 0.2, cy + s * 0.2); x.stroke(); x.strokeStyle = '#fff'; x.beginPath(); x.arc(cx + s * 0.3, cy + s * 0.3, s * 0.65, 0, 7); x.fill(); x.stroke(); break; case 'O': C(0.95); x.fill(); x.stroke(); P([[0.35, -0.45], [-0.45, 0], [0.35, 0.45]]); x.fillStyle = '#fff'; x.fill(); break;

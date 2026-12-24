@@ -3,6 +3,967 @@
  "courses": [
   {
    "v": 1,
+   "id": "original-gloomy-ancient",
+   "title": "Gloomy Ancient",
+   "artist": "御葉",
+   "author": "御葉",
+   "world": "library",
+   "level": 5,
+   "bpm": 80,
+   "seconds": 21,
+   "gems": 12,
+   "checks": 2,
+   "hue": 0,
+   "order": -31,
+   "desc": "埃をかぶった頁が、ひとりでにめくれていく。",
+   "mime": "audio/mpeg",
+   "lv": [
+    1,
+    5,
+    11,
+    20
+   ],
+   "gd": [
+    12,
+    12,
+    12,
+    12
+   ],
+   "file": "orig-gloomy-ancient.koro",
+   "bytes": 491699
+  },
+  {
+   "v": 1,
+   "id": "original-eternal-thanks",
+   "title": "この感謝は永遠に。",
+   "artist": "御葉",
+   "author": "御葉",
+   "world": "paper",
+   "level": 6,
+   "bpm": 128,
+   "seconds": 96,
+   "gems": 55,
+   "checks": 3,
+   "hue": 0,
+   "order": -30,
+   "desc": "ひとつずつ灯りをともして、ありがとうを届けに。",
+   "mime": "audio/mpeg",
+   "lv": [
+    4,
+    6,
+    11,
+    20
+   ],
+   "gd": [
+    55,
+    55,
+    53,
+    54
+   ],
+   "file": "orig-eternal-thanks.koro",
+   "bytes": 2274615
+  },
+  {
+   "v": 1,
+   "id": "original-beach-ball",
+   "title": "Beach Ball",
+   "artist": "御葉",
+   "author": "御葉",
+   "world": "garden",
+   "level": 6,
+   "bpm": 129,
+   "seconds": 89,
+   "gems": 52,
+   "checks": 3,
+   "hue": 0,
+   "order": -29,
+   "desc": "青空へ高く。はずむ一日のはじまり。",
+   "mime": "audio/mpeg",
+   "lv": [
+    4,
+    6,
+    13,
+    21
+   ],
+   "gd": [
+    52,
+    52,
+    52,
+    52
+   ],
+   "file": "orig-beach-ball.koro",
+   "bytes": 2168195
+  },
+  {
+   "v": 1,
+   "id": "original-aqua-station",
+   "title": "水色の駅",
+   "artist": "御葉",
+   "author": "御葉",
+   "world": "abyss",
+   "level": 7,
+   "bpm": 129,
+   "seconds": 113,
+   "gems": 66,
+   "checks": 3,
+   "hue": 0,
+   "order": -28,
+   "desc": "水の底に沈んだ駅で、次の便を待つ。",
+   "mime": "audio/mpeg",
+   "lv": [
+    4,
+    7,
+    13,
+    21
+   ],
+   "gd": [
+    66,
+    66,
+    66,
+    66
+   ],
+   "file": "orig-aqua-station.koro",
+   "bytes": 2708651
+  },
+  {
+   "v": 1,
+   "id": "original-wishing-star",
+   "title": "煌めきの願い星",
+   "artist": "御葉",
+   "author": "御葉",
+   "world": "paper",
+   "level": 7,
+   "bpm": 113,
+   "seconds": 42,
+   "gems": 25,
+   "checks": 3,
+   "hue": 200,
+   "order": -27,
+   "desc": "願いをのせた灯りが、星の列に並ぶ。",
+   "mime": "audio/mpeg",
+   "lv": [
+    4,
+    7,
+    13,
+    21
+   ],
+   "gd": [
+    25,
+    25,
+    25,
+    24
+   ],
+   "file": "orig-wishing-star.koro",
+   "bytes": 979630
+  },
+  {
+   "v": 1,
+   "id": "original-moon-charm",
+   "title": "おまじないで月に彩りを",
+   "artist": "御葉",
+   "author": "御葉",
+   "world": "circus",
+   "level": 7,
+   "bpm": 129.5,
+   "seconds": 57,
+   "gems": 33,
+   "checks": 3,
+   "hue": 0,
+   "order": -26,
+   "desc": "月の色を変えるおまじない、三回となえて。",
+   "mime": "audio/mpeg",
+   "lv": [
+    3,
+    7,
+    13,
+    23
+   ],
+   "gd": [
+    33,
+    33,
+    32,
+    33
+   ],
+   "file": "orig-moon-charm.koro",
+   "bytes": 1372910
+  },
+  {
+   "v": 1,
+   "id": "original-flash-of-celebrate",
+   "title": "Flash of Celebrate",
+   "artist": "御葉",
+   "author": "御葉",
+   "world": "circus",
+   "level": 8,
+   "bpm": 128,
+   "seconds": 96,
+   "gems": 55,
+   "checks": 3,
+   "hue": 15,
+   "order": -25,
+   "desc": "幕が上がる。今日の主役は、きみ。",
+   "mime": "audio/mpeg",
+   "lv": [
+    3,
+    8,
+    14,
+    22
+   ],
+   "gd": [
+    55,
+    55,
+    53,
+    55
+   ],
+   "file": "orig-flash-of-celebrate.koro",
+   "bytes": 2319975
+  },
+  {
+   "v": 1,
+   "id": "original-moon-christmas",
+   "title": "お月様のクリスマス",
+   "artist": "御葉",
+   "author": "御葉",
+   "world": "aurora",
+   "level": 8,
+   "bpm": 150,
+   "seconds": 90,
+   "gems": 52,
+   "checks": 3,
+   "hue": 0,
+   "order": -24,
+   "desc": "氷の鈴が鳴る、月あかりの聖夜。",
+   "mime": "audio/mpeg",
+   "lv": [
+    4,
+    8,
+    13,
+    24
+   ],
+   "gd": [
+    52,
+    52,
+    51,
+    52
+   ],
+   "file": "orig-moon-christmas.koro",
+   "bytes": 2177813
+  },
+  {
+   "v": 1,
+   "id": "original-blue-horizon",
+   "title": "青い水平線の幻想",
+   "artist": "御葉",
+   "author": "御葉",
+   "world": "dune",
+   "level": 8,
+   "bpm": 148,
+   "seconds": 109,
+   "gems": 63,
+   "checks": 3,
+   "hue": 195,
+   "order": -23,
+   "desc": "砂の果てに見えたのは、海だったのか。",
+   "mime": "audio/mpeg",
+   "lv": [
+    4,
+    8,
+    14,
+    24
+   ],
+   "gd": [
+    63,
+    63,
+    60,
+    63
+   ],
+   "file": "orig-blue-horizon.koro",
+   "bytes": 2600689
+  },
+  {
+   "v": 1,
+   "id": "original-traveling-girls",
+   "title": "Traveling Girls",
+   "artist": "御葉",
+   "author": "御葉",
+   "world": "garden",
+   "level": 8,
+   "bpm": 140,
+   "seconds": 142,
+   "gems": 83,
+   "checks": 3,
+   "hue": 8,
+   "order": -22,
+   "desc": "行き先は、風まかせ。長い旅に出よう。",
+   "mime": "audio/mpeg",
+   "lv": [
+    5,
+    8,
+    14,
+    25
+   ],
+   "gd": [
+    83,
+    83,
+    83,
+    83
+   ],
+   "file": "orig-traveling-girls.koro",
+   "bytes": 3428446
+  },
+  {
+   "v": 1,
+   "id": "original-future-pulse",
+   "title": "未来宇宙の鼓動",
+   "artist": "御葉",
+   "author": "御葉",
+   "world": "orbit",
+   "level": 9,
+   "bpm": 150,
+   "seconds": 50,
+   "gems": 29,
+   "checks": 3,
+   "hue": 0,
+   "order": -21,
+   "desc": "遠い未来から、脈打つ音が届いている。",
+   "mime": "audio/mpeg",
+   "lv": [
+    5,
+    9,
+    16,
+    24
+   ],
+   "gd": [
+    29,
+    29,
+    29,
+    29
+   ],
+   "file": "orig-future-pulse.koro",
+   "bytes": 1206557
+  },
+  {
+   "v": 1,
+   "id": "original-fly-together",
+   "title": "翔び立とう〜皆が夢見た未来へ〜",
+   "artist": "御葉",
+   "author": "御葉",
+   "world": "garden",
+   "level": 9,
+   "bpm": 145,
+   "seconds": 30,
+   "gems": 17,
+   "checks": 3,
+   "hue": 15,
+   "order": -20,
+   "desc": "助走はもう十分。みんなで空へ。",
+   "mime": "audio/mpeg",
+   "lv": [
+    4,
+    9,
+    16,
+    24
+   ],
+   "gd": [
+    17,
+    17,
+    17,
+    17
+   ],
+   "file": "orig-fly-together.koro",
+   "bytes": 725503
+  },
+  {
+   "v": 1,
+   "id": "original-jewel-box",
+   "title": "宝石箱に届け",
+   "artist": "御葉",
+   "author": "御葉",
+   "world": "candy",
+   "level": 10,
+   "bpm": 163,
+   "seconds": 29,
+   "gems": 17,
+   "checks": 3,
+   "hue": 15,
+   "order": -19,
+   "desc": "きらきらを、こぼさないように運ぶ。",
+   "mime": "audio/mpeg",
+   "lv": [
+    5,
+    10,
+    16,
+    24
+   ],
+   "gd": [
+    17,
+    17,
+    16,
+    17
+   ],
+   "file": "orig-jewel-box.koro",
+   "bytes": 664833
+  },
+  {
+   "v": 1,
+   "id": "original-blue-princess",
+   "title": "不思議の青いプリンセス",
+   "artist": "御葉",
+   "author": "御葉",
+   "world": "abyss",
+   "level": 10,
+   "bpm": 170,
+   "seconds": 25,
+   "gems": 15,
+   "checks": 3,
+   "hue": 345,
+   "order": -18,
+   "desc": "青いドレスのすそを追って、もっと深くへ。",
+   "mime": "audio/mpeg",
+   "lv": [
+    5,
+    10,
+    18,
+    28
+   ],
+   "gd": [
+    15,
+    15,
+    14,
+    15
+   ],
+   "file": "orig-blue-princess.koro",
+   "bytes": 620320
+  },
+  {
+   "v": 1,
+   "id": "original-light-years",
+   "title": "何光年離れても",
+   "artist": "御葉",
+   "author": "御葉",
+   "world": "orbit",
+   "level": 10,
+   "bpm": 180,
+   "seconds": 27,
+   "gems": 15,
+   "checks": 3,
+   "hue": 30,
+   "order": -17,
+   "desc": "光が追いつくより先に、会いに行く。",
+   "mime": "audio/mpeg",
+   "lv": [
+    5,
+    10,
+    16,
+    25
+   ],
+   "gd": [
+    15,
+    15,
+    15,
+    14
+   ],
+   "file": "orig-light-years.koro",
+   "bytes": 650893
+  },
+  {
+   "v": 1,
+   "id": "original-express-idol",
+   "title": "超特急みたいなアイドル",
+   "artist": "御葉",
+   "author": "御葉",
+   "world": "neon",
+   "level": 10,
+   "bpm": 150.5,
+   "seconds": 26,
+   "gems": 15,
+   "checks": 3,
+   "hue": 0,
+   "order": -16,
+   "desc": "まばたきする間に、もう次の駅。",
+   "mime": "audio/mpeg",
+   "lv": [
+    2,
+    10,
+    17,
+    26
+   ],
+   "gd": [
+    15,
+    15,
+    15,
+    15
+   ],
+   "file": "orig-express-idol.koro",
+   "bytes": 622054
+  },
+  {
+   "v": 1,
+   "id": "original-express-idol-full",
+   "title": "超特急みたいなアイドル(FULL ver)",
+   "artist": "御葉",
+   "author": "御葉",
+   "world": "neon",
+   "level": 11,
+   "bpm": 150.5,
+   "seconds": 172,
+   "gems": 100,
+   "checks": 3,
+   "hue": 20,
+   "order": -15,
+   "desc": "全線直通。終点までノンストップ。",
+   "mime": "audio/mpeg",
+   "lv": [
+    6,
+    11,
+    17,
+    26
+   ],
+   "gd": [
+    100,
+    100,
+    100,
+    100
+   ],
+   "file": "orig-express-idol-full.koro",
+   "bytes": 4186788
+  },
+  {
+   "v": 1,
+   "id": "original-fever-time",
+   "title": "フィーバータイム",
+   "artist": "御葉",
+   "author": "御葉",
+   "world": "candy",
+   "level": 11,
+   "bpm": 170,
+   "seconds": 24,
+   "gems": 14,
+   "checks": 3,
+   "hue": 8,
+   "order": -14,
+   "desc": "工房のかまどが、最高潮。",
+   "mime": "audio/mpeg",
+   "lv": [
+    4,
+    11,
+    17,
+    26
+   ],
+   "gd": [
+    14,
+    14,
+    14,
+    14
+   ],
+   "file": "orig-fever-time.koro",
+   "bytes": 585476
+  },
+  {
+   "v": 1,
+   "id": "original-high-tension-highland",
+   "title": "ハイテンション・オブ・ハイランド",
+   "artist": "御葉",
+   "author": "御葉",
+   "world": "garden",
+   "level": 11,
+   "bpm": 153,
+   "seconds": 27,
+   "gems": 15,
+   "checks": 3,
+   "hue": 20,
+   "order": -13,
+   "desc": "風の高原を、息つくひまなく駆ける。",
+   "mime": "audio/mpeg",
+   "lv": [
+    3,
+    11,
+    19,
+    27
+   ],
+   "gd": [
+    15,
+    15,
+    14,
+    14
+   ],
+   "file": "orig-high-tension-highland.koro",
+   "bytes": 631095
+  },
+  {
+   "v": 1,
+   "id": "original-crystallus",
+   "title": "crystallus",
+   "artist": "御葉",
+   "author": "御葉",
+   "world": "aurora",
+   "level": 11,
+   "bpm": 169.5,
+   "seconds": 25,
+   "gems": 15,
+   "checks": 3,
+   "hue": 20,
+   "order": -12,
+   "desc": "結晶が育つ音に、耳をすませて。",
+   "mime": "audio/mpeg",
+   "lv": [
+    3,
+    11,
+    18,
+    30
+   ],
+   "gd": [
+    15,
+    15,
+    15,
+    15
+   ],
+   "file": "orig-crystallus.koro",
+   "bytes": 605423
+  },
+  {
+   "v": 1,
+   "id": "original-particle-time",
+   "title": "パーティクルタイム",
+   "artist": "御葉",
+   "author": "御葉",
+   "world": "orbit",
+   "level": 11,
+   "bpm": 201,
+   "seconds": 24,
+   "gems": 14,
+   "checks": 3,
+   "hue": 350,
+   "order": -11,
+   "desc": "粒子ひとつぶんの時間を、すり抜ける。",
+   "mime": "audio/mpeg",
+   "lv": [
+    4,
+    11,
+    18,
+    26
+   ],
+   "gd": [
+    14,
+    14,
+    14,
+    14
+   ],
+   "file": "orig-particle-time.koro",
+   "bytes": 577217
+  },
+  {
+   "v": 1,
+   "id": "original-frozen-holiday",
+   "title": "凍り果てた僕らの休日",
+   "artist": "御葉",
+   "author": "御葉",
+   "world": "aurora",
+   "level": 12,
+   "bpm": 206,
+   "seconds": 23,
+   "gems": 14,
+   "checks": 3,
+   "hue": 345,
+   "order": -10,
+   "desc": "予定はぜんぶ凍った。だから滑ろう。",
+   "mime": "audio/mpeg",
+   "lv": [
+    2,
+    12,
+    17,
+    26
+   ],
+   "gd": [
+    14,
+    14,
+    14,
+    13
+   ],
+   "file": "orig-frozen-holiday.koro",
+   "bytes": 538296
+  },
+  {
+   "v": 1,
+   "id": "original-opposite-they",
+   "title": "OPPOSITE THEY〜異界の我らに届けし歌〜",
+   "artist": "御葉",
+   "author": "御葉",
+   "world": "abyss",
+   "level": 13,
+   "bpm": 213,
+   "seconds": 22,
+   "gems": 13,
+   "checks": 3,
+   "hue": 20,
+   "order": -9,
+   "desc": "水面の向こうの、もう一人の自分へ。",
+   "mime": "audio/mpeg",
+   "lv": [
+    3,
+    13,
+    18,
+    26
+   ],
+   "gd": [
+    13,
+    13,
+    12,
+    12
+   ],
+   "file": "orig-opposite-they.koro",
+   "bytes": 527583
+  },
+  {
+   "v": 1,
+   "id": "original-apocalyptic-rampage",
+   "title": "Apocalyptic Rampage",
+   "artist": "御葉",
+   "author": "御葉",
+   "world": "forge",
+   "level": 12,
+   "bpm": 143,
+   "seconds": 37,
+   "gems": 21,
+   "checks": 3,
+   "hue": 0,
+   "order": -8,
+   "desc": "炉が破れた。止められる者はいない。",
+   "mime": "audio/mpeg",
+   "lv": [
+    5,
+    12,
+    18,
+    29
+   ],
+   "gd": [
+    21,
+    21,
+    21,
+    21
+   ],
+   "file": "orig-apocalyptic-rampage.koro",
+   "bytes": 903316
+  },
+  {
+   "v": 1,
+   "id": "original-funny-warning",
+   "title": "Funny Warning",
+   "artist": "御葉",
+   "author": "御葉",
+   "world": "circus",
+   "level": 12,
+   "bpm": 167,
+   "seconds": 27,
+   "gems": 16,
+   "checks": 3,
+   "hue": 20,
+   "order": -7,
+   "desc": "ご注意ください。笑っていると落ちます。",
+   "mime": "audio/mpeg",
+   "lv": [
+    3,
+    12,
+    19,
+    28
+   ],
+   "gd": [
+    16,
+    16,
+    16,
+    15
+   ],
+   "file": "orig-funny-warning.koro",
+   "bytes": 640348
+  },
+  {
+   "v": 1,
+   "id": "original-additional-battle",
+   "title": "アディショナルバトル",
+   "artist": "御葉",
+   "author": "御葉",
+   "world": "forge",
+   "level": 12,
+   "bpm": 165,
+   "seconds": 83,
+   "gems": 48,
+   "checks": 3,
+   "hue": 15,
+   "order": -6,
+   "desc": "試合終了の笛は、まだ鳴っていない。",
+   "mime": "audio/mpeg",
+   "lv": [
+    4,
+    12,
+    19,
+    28
+   ],
+   "gd": [
+    48,
+    48,
+    48,
+    48
+   ],
+   "file": "orig-additional-battle.koro",
+   "bytes": 1982531
+  },
+  {
+   "v": 1,
+   "id": "original-under-dark-city",
+   "title": "アンダーダークシティ",
+   "artist": "御葉",
+   "author": "御葉",
+   "world": "neon",
+   "level": 13,
+   "bpm": 170,
+   "seconds": 34,
+   "gems": 20,
+   "checks": 3,
+   "hue": 35,
+   "order": -5,
+   "desc": "地図にない街の、さらに下の階。",
+   "mime": "audio/mpeg",
+   "lv": [
+    5,
+    13,
+    18,
+    28
+   ],
+   "gd": [
+    20,
+    20,
+    20,
+    20
+   ],
+   "file": "orig-under-dark-city.koro",
+   "bytes": 809952
+  },
+  {
+   "v": 1,
+   "id": "original-wind-princess",
+   "title": "風神姫ノ伝説",
+   "artist": "御葉",
+   "author": "御葉",
+   "world": "paper",
+   "level": 12,
+   "bpm": 147,
+   "seconds": 28,
+   "gems": 16,
+   "checks": 3,
+   "hue": 8,
+   "order": -4,
+   "desc": "袖をひとふり、谷に嵐が立つ。",
+   "mime": "audio/mpeg",
+   "lv": [
+    3,
+    12,
+    17,
+    28
+   ],
+   "gd": [
+    16,
+    16,
+    16,
+    15
+   ],
+   "file": "orig-wind-princess.koro",
+   "bytes": 676326
+  },
+  {
+   "v": 1,
+   "id": "original-null-architect",
+   "title": "NULL_ARCHITECT",
+   "artist": "御葉",
+   "author": "御葉",
+   "world": "clock",
+   "level": 13,
+   "bpm": 118,
+   "seconds": 26,
+   "gems": 15,
+   "checks": 3,
+   "hue": 0,
+   "order": -3,
+   "desc": "設計図は空白。それでも歯車は回る。",
+   "mime": "audio/mpeg",
+   "lv": [
+    1,
+    13,
+    20,
+    27
+   ],
+   "gd": [
+    15,
+    15,
+    15,
+    15
+   ],
+   "file": "orig-null-architect.koro",
+   "bytes": 627531
+  },
+  {
+   "v": 1,
+   "id": "original-sottospazio",
+   "title": "Sottospazio",
+   "artist": "御葉",
+   "author": "御葉",
+   "world": "orbit",
+   "level": 13,
+   "bpm": 169,
+   "seconds": 31,
+   "gems": 18,
+   "checks": 3,
+   "hue": 15,
+   "order": -2,
+   "desc": "空間の裏側では、右も左も当てにならない。",
+   "mime": "audio/mpeg",
+   "lv": [
+    7,
+    13,
+    20,
+    30
+   ],
+   "gd": [
+    18,
+    18,
+    18,
+    18
+   ],
+   "file": "orig-sottospazio.koro",
+   "bytes": 762401
+  },
+  {
+   "v": 1,
+   "id": "original-darkness-breaker",
+   "title": "DARKNESS BREAKER",
+   "artist": "御葉",
+   "author": "御葉",
+   "world": "forge",
+   "level": 13,
+   "bpm": 160,
+   "seconds": 86,
+   "gems": 50,
+   "checks": 3,
+   "hue": 230,
+   "order": -1,
+   "desc": "闇を砕く。立ち止まれば、砕かれる。",
+   "mime": "audio/mpeg",
+   "lv": [
+    5,
+    13,
+    21,
+    30
+   ],
+   "gd": [
+    50,
+    50,
+    50,
+    50
+   ],
+   "file": "orig-darkness-breaker.koro",
+   "bytes": 2081658
+  },
+  {
+   "v": 1,
    "id": "official-garden",
    "title": "ひだまりホップ",
    "artist": "KOROBEAT Sound",
@@ -18,10 +979,10 @@
    "desc": "雲の上をぴょんと渡る、はじまりの庭。",
    "mime": "audio/mpeg",
    "lv": [
-    4,
+    3,
     7,
     14,
-    19
+    23
    ],
    "gd": [
     57,
@@ -29,6 +990,7 @@
     57,
     57
    ],
+   "ai": 1,
    "file": "01-garden.koro",
    "bytes": 2049214
   },
@@ -51,15 +1013,16 @@
    "lv": [
     4,
     8,
-    14,
-    23
+    11,
+    20
    ],
    "gd": [
     63,
     63,
-    63,
+    61,
     63
    ],
+   "ai": 1,
    "file": "02-paper.koro",
    "bytes": 2265552
   },
@@ -80,17 +1043,18 @@
    "desc": "光の届かない海で、鯨の歌を追いかける。",
    "mime": "audio/mpeg",
    "lv": [
-    5,
+    4,
     9,
-    15,
-    24
+    13,
+    20
    ],
    "gd": [
     60,
     60,
     60,
-    60
+    59
    ],
+   "ai": 1,
    "file": "03-abyss.koro",
    "bytes": 2178823
   },
@@ -111,17 +1075,18 @@
    "desc": "三拍子で噛み合う歯車。針は止まらない。",
    "mime": "audio/mpeg",
    "lv": [
-    6,
+    4,
     9,
-    17,
-    22
+    13,
+    23
    ],
    "gd": [
     54,
     54,
-    54,
-    54
+    53,
+    53
    ],
+   "ai": 1,
    "file": "04-clock.koro",
    "bytes": 1978178
   },
@@ -142,17 +1107,18 @@
    "desc": "雨と看板と、すれ違う光の街を駆け抜ける。",
    "mime": "audio/mpeg",
    "lv": [
-    6,
+    4,
     9,
-    13,
-    24
+    12,
+    22
    ],
    "gd": [
     53,
     53,
-    53,
+    51,
     53
    ],
+   "ai": 1,
    "file": "05-neon.koro",
    "bytes": 1924875
   },
@@ -173,17 +1139,18 @@
    "desc": "凍てつく湖の上、極光の果てまで全速力で。",
    "mime": "audio/mpeg",
    "lv": [
-    7,
+    6,
     13,
-    19,
-    27
+    17,
+    28
    ],
    "gd": [
     53,
     52,
-    53,
-    53
+    51,
+    52
    ],
+   "ai": 1,
    "file": "06-aurora.koro",
    "bytes": 1946511
   },
@@ -206,8 +1173,8 @@
    "lv": [
     3,
     8,
-    13,
-    20
+    12,
+    19
    ],
    "gd": [
     53,
@@ -215,6 +1182,7 @@
     53,
     53
    ],
+   "ai": 1,
    "file": "07-dune.koro",
    "bytes": 1916925
   },
@@ -237,8 +1205,8 @@
    "lv": [
     5,
     9,
-    17,
-    22
+    14,
+    27
    ],
    "gd": [
     56,
@@ -246,6 +1214,7 @@
     56,
     56
    ],
+   "ai": 1,
    "file": "08-candy.koro",
    "bytes": 2042929
   },
@@ -266,17 +1235,18 @@
    "desc": "重さのない回廊を、星の速さで巡る。",
    "mime": "audio/mpeg",
    "lv": [
-    8,
+    5,
     13,
-    21,
-    26
+    18,
+    30
    ],
    "gd": [
     53,
     53,
-    53,
+    52,
     53
    ],
+   "ai": 1,
    "file": "09-orbit.koro",
    "bytes": 1925309
   },
@@ -297,17 +1267,18 @@
    "desc": "打て、鳴らせ、溶け落ちる前に駆け抜けろ。",
    "mime": "audio/mpeg",
    "lv": [
-    7,
+    5,
     12,
-    18,
-    22
+    15,
+    25
    ],
    "gd": [
     53,
     53,
-    52,
+    53,
     53
    ],
+   "ai": 1,
    "file": "10-forge.koro",
    "bytes": 1920065
   },
@@ -328,17 +1299,18 @@
    "desc": "眠れない夜に、本たちが小さな声で話しだす。",
    "mime": "audio/mpeg",
    "lv": [
-    7,
+    5,
     11,
-    17,
+    14,
     23
    ],
    "gd": [
     60,
     60,
-    60,
-    60
+    59,
+    58
    ],
+   "ai": 1,
    "file": "11-library.koro",
    "bytes": 2168884
   },
@@ -359,17 +1331,18 @@
    "desc": "一夜限りの大興行。主役はもちろん、きみ。",
    "mime": "audio/mpeg",
    "lv": [
-    4,
+    5,
     10,
-    15,
-    24
+    14,
+    23
    ],
    "gd": [
     55,
     55,
-    55,
+    54,
     55
    ],
+   "ai": 1,
    "file": "12-circus.koro",
    "bytes": 1976401
   },
@@ -390,17 +1363,18 @@
    "desc": "自転車のかごに、風の便りをつめこんで。",
    "mime": "audio/mpeg",
    "lv": [
-    4,
+    2,
     7,
-    13,
-    20
+    14,
+    23
    ],
    "gd": [
     56,
     56,
-    56,
+    55,
     56
    ],
+   "ai": 1,
    "file": "13-postman.koro",
    "bytes": 2041603
   },
@@ -421,10 +1395,10 @@
    "desc": "朱色の門をくぐるたび、足音が速くなる。",
    "mime": "audio/mpeg",
    "lv": [
-    7,
-    14,
-    21,
-    27
+    5,
+    13,
+    19,
+    29
    ],
    "gd": [
     51,
@@ -432,6 +1406,7 @@
     51,
     51
    ],
+   "ai": 1,
    "file": "14-torii.koro",
    "bytes": 1849619
   },
@@ -452,9 +1427,9 @@
    "desc": "水圧の底から、応答を待つ光が点滅する。",
    "mime": "audio/mpeg",
    "lv": [
-    6,
+    4,
     12,
-    17,
+    15,
     24
    ],
    "gd": [
@@ -463,6 +1438,7 @@
     55,
     55
    ],
+   "ai": 1,
    "file": "15-transmission.koro",
    "bytes": 2012717
   },
@@ -485,15 +1461,16 @@
    "lv": [
     4,
     11,
-    17,
-    24
+    15,
+    20
    ],
    "gd": [
+    65,
+    65,
     64,
-    65,
-    65,
     65
    ],
+   "ai": 1,
    "file": "16-belfry.koro",
    "bytes": 2352308
   },
@@ -514,10 +1491,10 @@
    "desc": "最終電車を見送って、灯りの海へ降りていく。",
    "mime": "audio/mpeg",
    "lv": [
-    4,
+    5,
     10,
-    14,
-    20
+    12,
+    22
    ],
    "gd": [
     58,
@@ -525,6 +1502,7 @@
     58,
     58
    ],
+   "ai": 1,
    "file": "17-rendezvous.koro",
    "bytes": 2111145
   },
@@ -545,10 +1523,10 @@
    "desc": "まっさらな雪原に、いちばん最初の線を引く。",
    "mime": "audio/mpeg",
    "lv": [
-    6,
+    5,
     9,
-    15,
-    20
+    14,
+    24
    ],
    "gd": [
     55,
@@ -556,6 +1534,7 @@
     55,
     55
    ],
+   "ai": 1,
    "file": "18-trail.koro",
    "bytes": 1986163
   },
@@ -578,15 +1557,16 @@
    "lv": [
     4,
     12,
-    19,
-    21
+    15,
+    23
    ],
    "gd": [
     55,
     55,
-    55,
-    55
+    54,
+    54
    ],
+   "ai": 1,
    "file": "19-chaser.koro",
    "bytes": 2010716
   },
@@ -607,17 +1587,18 @@
    "desc": "甘い星雲のまんなかで、銀河をひとくち。",
    "mime": "audio/mpeg",
    "lv": [
-    5,
+    4,
     11,
-    16,
-    24
+    15,
+    26
    ],
    "gd": [
     56,
     56,
-    56,
+    55,
     56
    ],
+   "ai": 1,
    "file": "20-macaron.koro",
    "bytes": 2042882
   },
@@ -640,15 +1621,16 @@
    "lv": [
     3,
     8,
-    12,
-    21
+    14,
+    22
    ],
    "gd": [
+    54,
     55,
     55,
-    53,
     55
    ],
+   "ai": 1,
    "file": "21-elevator.koro",
    "bytes": 1981704
   },
@@ -669,10 +1651,10 @@
    "desc": "追いつめられてからが、本当の勝負だ。",
    "mime": "audio/mpeg",
    "lv": [
-    7,
-    15,
-    21,
-    25
+    5,
+    14,
+    19,
+    30
    ],
    "gd": [
     53,
@@ -680,6 +1662,7 @@
     53,
     53
    ],
+   "ai": 1,
    "file": "22-scarlet.koro",
    "bytes": 1920349
   },
@@ -700,17 +1683,18 @@
    "desc": "窓をたたく雨音と、読みかけの物語。",
    "mime": "audio/mpeg",
    "lv": [
-    5,
+    4,
     8,
-    14,
+    13,
     22
    ],
    "gd": [
+    56,
+    56,
     55,
-    56,
-    56,
     56
    ],
+   "ai": 1,
    "file": "23-bookmark.koro",
    "bytes": 2040937
   },
@@ -731,10 +1715,10 @@
    "desc": "見おろすな。拍手の聞こえるほうへ進め。",
    "mime": "audio/mpeg",
    "lv": [
-    7,
-    14,
-    21,
-    26
+    4,
+    13,
+    16,
+    20
    ],
    "gd": [
     53,
@@ -742,6 +1726,7 @@
     53,
     53
    ],
+   "ai": 1,
    "file": "24-tightrope.koro",
    "bytes": 1947871
   },
@@ -764,15 +1749,16 @@
    "lv": [
     4,
     9,
-    13,
-    19
+    14,
+    24
    ],
    "gd": [
-    54,
+    55,
     53,
     55,
-    54
+    55
    ],
+   "ai": 1,
    "file": "25-rainbow.koro",
    "bytes": 1990050
   },
@@ -793,17 +1779,18 @@
    "desc": "散った花びらが、川の上でもう一度咲く。",
    "mime": "audio/mpeg",
    "lv": [
-    5,
+    4,
     7,
-    14,
+    11,
     19
    ],
    "gd": [
     64,
     64,
     63,
-    64
+    63
    ],
+   "ai": 1,
    "file": "26-hanaikada.koro",
    "bytes": 2301058
   },
@@ -824,17 +1811,18 @@
    "desc": "届かなかった手紙が、泡になって昇っていく。",
    "mime": "audio/mpeg",
    "lv": [
-    6,
+    5,
     8,
     14,
-    22
+    24
    ],
    "gd": [
+    53,
+    53,
     52,
-    53,
-    53,
     53
    ],
+   "ai": 1,
    "file": "27-letter.koro",
    "bytes": 1933400
   },
@@ -858,7 +1846,7 @@
     5,
     9,
     14,
-    20
+    24
    ],
    "gd": [
     56,
@@ -866,6 +1854,7 @@
     56,
     56
    ],
+   "ai": 1,
    "file": "28-gearparade.koro",
    "bytes": 2041259
   },
@@ -886,10 +1875,10 @@
    "desc": "高速の継ぎ目が、最高のリズムを刻みだす。",
    "mime": "audio/mpeg",
    "lv": [
-    6,
+    4,
     13,
-    20,
-    24
+    18,
+    28
    ],
    "gd": [
     56,
@@ -897,6 +1886,7 @@
     56,
     56
    ],
+   "ai": 1,
    "file": "29-overdrive.koro",
    "bytes": 2017739
   },
@@ -917,17 +1907,18 @@
    "desc": "長い冬のおわりに、最初のしずくが落ちる。",
    "mime": "audio/mpeg",
    "lv": [
-    3,
+    4,
     10,
-    15,
+    12,
     19
    ],
    "gd": [
     62,
     62,
-    61,
-    62
+    62,
+    61
    ],
+   "ai": 1,
    "file": "30-thaw.koro",
    "bytes": 2244451
   },
@@ -950,15 +1941,16 @@
    "lv": [
     5,
     11,
-    18,
-    26
+    14,
+    22
    ],
    "gd": [
     54,
     54,
-    53,
+    54,
     54
    ],
+   "ai": 1,
    "file": "31-mirage.koro",
    "bytes": 1945372
   },
@@ -981,8 +1973,8 @@
    "lv": [
     5,
     11,
-    16,
-    23
+    15,
+    27
    ],
    "gd": [
     52,
@@ -990,6 +1982,7 @@
     52,
     52
    ],
+   "ai": 1,
    "file": "32-wakeup.koro",
    "bytes": 1882903
   },
@@ -1010,10 +2003,10 @@
    "desc": "光さえ帰れない場所で、ひとり踊りつづける。",
    "mime": "audio/mpeg",
    "lv": [
-    6,
+    4,
+    14,
     16,
-    19,
-    20
+    21
    ],
    "gd": [
     55,
@@ -1021,6 +2014,7 @@
     55,
     55
    ],
+   "ai": 1,
    "file": "33-blackhole.koro",
    "bytes": 2010009
   },
@@ -1041,10 +2035,10 @@
    "desc": "警告灯はとっくに振り切れた。もう止まれない。",
    "mime": "audio/mpeg",
    "lv": [
-    7,
-    15,
-    22,
-    25
+    6,
+    14,
+    18,
+    30
    ],
    "gd": [
     52,
@@ -1052,6 +2046,7 @@
     52,
     52
    ],
+   "ai": 1,
    "file": "34-critical.koro",
    "bytes": 1901486
   },
@@ -1072,10 +2067,10 @@
    "desc": "開いてはいけない頁ほど、美しく踊る。",
    "mime": "audio/mpeg",
    "lv": [
-    4,
+    5,
     10,
-    14,
-    19
+    16,
+    26
    ],
    "gd": [
     55,
@@ -1083,6 +2078,7 @@
     55,
     55
    ],
+   "ai": 1,
    "file": "35-forbidden.koro",
    "bytes": 1997763
   },
@@ -1105,8 +2101,8 @@
    "lv": [
     6,
     12,
-    20,
-    23
+    16,
+    27
    ],
    "gd": [
     52,
@@ -1114,6 +2110,7 @@
     52,
     52
    ],
+   "ai": 1,
    "file": "36-curtaincall.koro",
    "bytes": 1904705
   }

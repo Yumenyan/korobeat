@@ -245,7 +245,9 @@ function weights(x, e) {
   w.bounce = p.jumps * (e > 0.35 ? 1.1 : 0.3); w.islands = p.jumps * 1.1; w.hurdle = p.jumps * ob * 1.3; w.leap = p.jumps * (0.5 + hi);
   w.slalom = ob * (0.35 + hi * 1.3); w.corridor = ob * (0.6 + hi); w.chase = ob * mv * (0.4 + hi * 1.5); w.pincer = ob * mv * (0.3 + hi * 1.6); w.stomp = ob * mv * (0.25 + hi * 2); w.roller = ob * mv * (0.2 + hi * 1.5); w.pendulum = ob * mv * (0.7 + hi * 0.7);
   w.funnel = ob * (0.6 + hi * 0.6); w.diag = ob * (0.6 + hi); w.checker = 0.5 + p.narrow * 0.4; w.hug = ob * 0.7 + p.narrow * 0.3; w.drum = ob * (0.3 + mv) * (0.4 + hi * 1.4); w.scatter = ob * (0.6 + hi * 0.7); w.fork = ob * (0.5 + hi * 0.7); w.rungs = 0.5 + lo * 0.6; w.swing = mv * (0.6 + lo * 0.5); w.parade = ob * mv * (0.6 + hi * 1.3); w.corner = 0.3 + ob * 0.4 + lo * 0.4; w.vault = p.jumps * ob * (0.6 + hi);
-  for (const k in w) if (x.like.has(k)) w[k] *= 2.4; return w;
+  for (const k in w) if (x.like.has(k)) w[k] *= 2.4;
+  if (p.kind === 'stroll') { const ok = { rest: 1 + lo, weave: 1.4, steps: 1.2, holes: 0.9, split: 0.7, bounce: p.jumps, islands: p.jumps * 0.8, rungs: 0.8, corridor: ob * 0.8, funnel: ob * 0.5 }; for (const k in w) w[k] = ok[k] || 0; }
+  return w;
 }
 function draw(w, rng) { let t = 0; for (const q in w) t += w[q]; let u = rng() * t; for (const q in w) { u -= w[q]; if (u <= 0) return q; } return 'weave'; }
 
@@ -308,7 +310,7 @@ export function repair(c, a = 0, b = c.rows) {
   return false;
 }
 
-function finishGems(c, x) {
+export function finishGems(c, x) {
   const want = Math.round((c.rows / x.rps) * (0.25 + c.params.gems * 0.55)), on = [];
   // ルート上で取れないジェムは外す
   for (let r = 0; r < c.rows; r++) for (let l = 0; l < LANES; l++) if (c.obj[r][l] === '*') { if (Math.abs(c.route[r] - (l - 2)) < 0.5) on.push([r, l]); else c.obj[r][l] = '.'; }
@@ -324,7 +326,7 @@ export function checkpoints(c, sections, bar) {
   }
 }
 // 両脇の見せ場。区間の頭は門の連なり、盛り上がる所は大柱と大槌が拍ごとに立つ。静かな所は置かない(差をつける)
-function stage(c, sections, bar) {
+export function stage(c, sections, bar) {
   const sub = c.timing.sub, put = (r, ch) => { if (r < 0 || r >= c.rows) return; let best = -1, d = -1; for (let l = 0; l < LANES; l++) if (c.obj[r][l] === '.') { const k = Math.abs(c.route[r] - (l - 2)); if (k > d) { d = k; best = l; } } if (best >= 0) c.obj[r][best] = ch; };
   sections.forEach((s, i) => {
     const r0 = s.bar * bar, e = s.energy, rise = e - (sections[i - 1]?.energy ?? 0), bpb = bar / sub;
@@ -335,7 +337,7 @@ function stage(c, sections, bar) {
     }
   });
 }
-function accentTiles(c, grid, a = 0, b = c.rows) {
+export function accentTiles(c, grid, a = 0, b = c.rows) {
   for (let r = a; r < b; r++) { if (grid.low[r] > 0.6 && r % c.timing.sub === 0) { for (let l = 0; l < LANES; l++) if (c.floor[r][l] === '#') c.floor[r][l] = '+'; } else if (grid.high[r] > 0.62 || grid.mid[r] > 0.7) { const l = clampL(Math.round((c.route?.[r] ?? 0) + 2)); if (c.floor[r][l] === '#') c.floor[r][l] = '+'; } }
 }
 function directEvents(c, sections, bar, rng, plan = []) {
@@ -351,5 +353,7 @@ function directEvents(c, sections, bar, rng, plan = []) {
 }
 
 // 体感の難しさ(strain の値)を 1〜30 のレベルにする
-export const toLevel = v => Math.max(1, Math.min(30, Math.round(1 + 29 * Math.pow(Math.max(0, v - 0.7) / 4.3, 0.85))));
+// 13までは従来どおり。その上は、振り付け式の譜面の重さに合わせて目盛りを広く取る(30は、動きと初見殺しが詰まった譜面だけ)
+export const levelOf = v => v < 2.2 ? 1 + 29 * Math.pow(Math.max(0, v - 0.7) / 4.3, 0.85) : 12.83 + (v - 2.2) * 3.4;
+export const toLevel = v => Math.max(1, Math.min(30, Math.round(levelOf(v))));
 export const rate = (c, raw) => { const v = strain(c).value; return raw ? v : toLevel(v); };

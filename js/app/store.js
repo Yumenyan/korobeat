@@ -1,5 +1,5 @@
 // 記録・設定(localStorage)と制作データ(IndexedDB)
-const KEY = 'korobeat.v1'; const def = { courses: {}, skin: 'koro', trail: 'auto', diff: {}, level: 'n', sort: 'order', seen: {}, settings: { music: 0.9, sfx: 0.8, latency: 0, sens: 1, quality: 'auto', motion: true, vibrate: true, mouse: 'follow' } };
+const KEY = 'korobeat.v1'; const def = { courses: {}, skin: 'koro', trail: 'auto', diff: {}, filter: { ai: false, short: false, lv: [1, 30], bpm: [0, 500] }, level: 'n', sort: 'order', seen: {}, settings: { music: 0.9, sfx: 0.8, latency: 0, sens: 1, quality: 'auto', motion: true, vibrate: true, fx: 'calm', mouse: 'follow' } };
 let S; try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { S = {}; } S = { ...def, ...S, settings: { ...def.settings, ...(S.settings || {}) } };
 export const store = S; export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { } };
 // 記録はコース×難易度ごと。id は diffKey() の結果(NORMALはコースidそのまま)

@@ -3,12 +3,14 @@ import { FLOOR, OBJ, LANES, laneX } from './format.js';
 export const BALL_R = 0.32;
 export const EDGE = 0.08;            // タイル端からはみ出してよい幅。球の中心が床から出たら落ちる
 export const X_MAX = 2.75;
+// 遅れ床が現れ、幻の床が消える瞬間。到達まであと何拍か(短くても0.3秒前には始まる)
+export const REVEAL = 0.8, revealRows = t => Math.max(REVEAL * t.sub, 0.3 * t.rowsPerSec(0));
 export const jumpRows = (ch, sub) => FLOOR[ch].jump * sub;
 export const jumpY = (ch, u) => FLOOR[ch].h * 4 * u * (1 - u);
 
 export function supported(floorRow, x, edge = EDGE) {
   if (!floorRow) return true;        // 助走路・ゴール後は常に床がある
-  for (let l = 0; l < LANES; l++) if (floorRow[l] !== '.' && Math.abs(x - laneX(l)) <= 0.5 + edge) return true;
+  for (let l = 0; l < LANES; l++) if (floorRow[l] !== '.' && floorRow[l] !== 'v' && Math.abs(x - laneX(l)) <= 0.5 + edge) return true;
   return false;
 }
 export function padAt(floorRow, x) {
@@ -16,7 +18,7 @@ export function padAt(floorRow, x) {
   let best = null, bd = 0.5 + EDGE;
   for (let l = 0; l < LANES; l++) { const d = Math.abs(x - laneX(l)); if (FLOOR[floorRow[l]].jump && d <= bd) { bd = d; best = floorRow[l]; } }
   // 普通の床により深く乗っているなら跳ばない
-  if (best) for (let l = 0; l < LANES; l++) if (floorRow[l] !== '.' && !FLOOR[floorRow[l]].jump && Math.abs(x - laneX(l)) < bd) return null;
+  if (best) for (let l = 0; l < LANES; l++) if (floorRow[l] !== '.' && floorRow[l] !== 'v' && !FLOOR[floorRow[l]].jump && Math.abs(x - laneX(l)) < bd) return null;
   return best;
 }
 export function hitAt(objRow, x, y, pad = BALL_R * 0.5) {
@@ -36,7 +38,7 @@ export function airProfile(c) {
 
 // 動的計画法で最も滑らかに走れるルートを求める。到達不能な列は issues に入る。
 // 状態 = (横位置, 滞空段階)。段階0=接地、各ジャンプ板ごとに 踏切(0歩目)〜len-1歩目 を持つ。
-export function solve(c, { speed = 6.5, gemPull = 0.9 } = {}) {
+export function solve(c, { speed, gemPull = 0.9 } = {}) {
   const STEP = 0.2, NX = 27, X0 = -2.6, sub = c.timing.sub, R = c.rows;
   const kinds = ['j', 'J', 'K'], len = kinds.map(k => jumpRows(k, sub)), off = [];
   const ays = [0], adv = [0];
@@ -47,7 +49,7 @@ export function solve(c, { speed = 6.5, gemPull = 0.9 } = {}) {
   const NA = ays.length, S = NX * NA, xs = Array.from({ length: NX }, (_, i) => X0 + i * STEP);
   let cost = new Float32Array(S).fill(Infinity), next = new Float32Array(S);
   const back = Array(R), issues = [];
-  const mv = Math.max(1, Math.min(6, Math.round(speed / c.timing.rowsPerSec(0) / STEP)));
+  const mv = Math.max(1, Math.min(14, Math.round((speed ?? c.speed ?? 6.5) / c.timing.rowsPerSec(0) / STEP)));
   for (let i = 0; i < NX; i++) cost[i] = Math.abs(xs[i]) * 0.3;
   const sup = Array(NX), pad = Array(NX), cen = Array(NX), gem = Array(NX);
   for (let r = 0; r < R; r++) {

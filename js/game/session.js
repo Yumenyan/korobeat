@@ -48,8 +48,11 @@ export class Session {
     const k = this.keys.r - this.keys.l; if (k) { this.kv = Math.min(1, (this.kv || 0.35) + dt * 5); this.setTarget(this.tx + k * dt * 9.5 * this.kv * (this.set.keySpeed ?? 1)); } else this.kv = 0;
     this.x += (this.tx - this.x) * (1 - Math.exp(-dt * 30));
   }
-  // 自動走行の横位置。角を少し丸めて、人が転がしているように見せる
-  routeX(row) { const R = this.c.route, n = this.c.rows, w = 0.07 * this.rps(), at = q => { if (q < 0) return R[0] * Math.max(0, 1 + q / (this.c.timing.sub * 2)); if (q >= n - 1) return R[n - 1]; const i = Math.floor(q); return R[i] + (R[i + 1] - R[i]) * (q - i); }; return (at(row - w) + at(row - w / 2) + at(row) * 2 + at(row + w / 2) + at(row + w)) / 6; }
+  // 自動走行の横位置。列の中心では必ずルートの上を通り、その間だけを行き過ぎない曲線でつなぐ(角を丸めて壁や穴に触れないように)
+  routeX(row) {
+    const R = this.c.route, n = this.c.rows, sub = this.c.timing.sub, at = i => i < 0 ? R[0] * Math.max(0, 1 + i / (sub * 2)) : R[Math.min(n - 1, i)], i = Math.floor(row), f = row - i, a = at(i), b = at(i + 1), d = b - a, m = (p, q) => p * q <= 0 ? 0 : 2 * p * q / (p + q), g = m(a - at(i - 1), d), h = m(d, at(i + 2) - b), u = f * f, v = u * f;
+    return a + (3 * u - 2 * v) * d + (v - 2 * u + f) * g + (v - u) * h;
+  }
   progress() { return Math.max(0, Math.min(1, this.row / this.c.rows)); }
   pause() { if (this.state !== 'play') return; this.state = 'pause'; if (this.buf) { this.a.hush(); this.a.pause(); } }
   resume() { if (this.state !== 'pause') return; this.state = 'play'; if (this.pauses++ < 3) this.safe = Math.max(this.safe, this.row + 0.8 * this.rps()); this.sound(0.25); }

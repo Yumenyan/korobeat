@@ -81,7 +81,7 @@ function vars(id, ui) {
   v['--dsh'] = K.sh; v['--rd'] = K.rd + 'px'; v['--rp'] = K.rp; v['--bar'] = K.bar; v['--sc'] = K.sc; v['--a'] = ui.a; v['--b'] = ui.b; v['--ink'] = ui.ink;
   return cache[id] = v;
 }
-export function wear(id, ui) { if (!KIT[id]) id = 'garden'; const r = document.documentElement, v = vars(id, ui); if (r.dataset.w === id) return; r.dataset.w = id; for (const k in v) r.style.setProperty(k, v[k]); }
+export function wear(id, ui) { if (!KIT[id]) id = 'garden'; const r = document.documentElement, v = vars(id, ui); if (r.dataset.w === id) return; r.dataset.w = id; r.dataset.rp = v['--rp']; for (const k in v) r.style.setProperty(k, v[k]); }
 // 一覧に並べる世界の印。どの世界を開いていても、それぞれの形と色で出す
 export function emblems(defs) { const s = document.createElement('style'); s.textContent = `.side{${Object.entries(vars('house', HOUSE.ui)).map(([k, v]) => k + ':' + v).join(';')}}\n` + Object.keys(KIT).map(k => `.w-${k}{--em:${url(TK[k](defs[k].ui.b, defs[k].ui.a), 80)}}`).join('\n'); document.head.append(s); }
 

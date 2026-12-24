@@ -3,13 +3,13 @@ import { T, G, bindGlobals } from './patch.js';
 import { kit, propMat, NOISE } from './kit.js';
 import { RoundedBoxGeometry } from '../../vendor/three.min.js';
 import { LANES, laneX, FLOOR, OBJ } from '../core/format.js';
-import { airProfile } from '../core/rules.js';
+import { airProfile, revealRows } from '../core/rules.js';
 import { rgb, send } from './env.js';
-import { CARRIERS } from './carriers.js';
+import { CARRIERS } from './carriers.js'; import { WALLS } from './walls.js';
 const m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), p = new T.Vector3(), s = new T.Vector3(), col = new T.Color();
 const cl = v => v < 0 ? 0 : v > 1 ? 1 : v, ss = v => (v = cl(v), v * v * (3 - 2 * v)), back = v => { v = cl(v) - 1; return 1 + 2.7 * v * v * v + 1.7 * v * v; }, frac = v => v - Math.floor(v);
 const h = (r, l) => frac(Math.sin(r * 12.9898 + l * 78.233) * 43758.5453);
-const KIND = { '#': 0, '+': 1, j: 2, J: 3, K: 4, c: 5, r: 6, m: 7 };
+const KIND = { '#': 0, '+': 1, j: 2, J: 3, K: 4, c: 5, r: 6, m: 7, n: 6, v: 0 };
 export const VIEW = 58, BACK = 9;
 
 function tileMaterial(def) {
@@ -41,14 +41,14 @@ export class Track {
     this.tiles = new T.InstancedMesh(tg, tileMaterial(def), this.N); this.aI = new T.InstancedBufferAttribute(new Float32Array(this.N * 4), 4).setUsage(T.DynamicDrawUsage); tg.setAttribute('aI', this.aI); this.tiles.instanceColor = new T.InstancedBufferAttribute(new Float32Array(this.N * 3), 3); this.tiles.receiveShadow = true; this.tiles.castShadow = quality > 0; this._add(this.tiles);
     this.ca = new T.Color(def.tile.a); this.cb = new T.Color(def.tile.b); this.cc = [def.tile.a2 ?? def.tile.a, def.tile.b2 ?? def.tile.b].map(c => new T.Color(c));
     const sk = def.skins(), mat = def.propMat ? def.propMat() : propMat({ rough: 0.55, glow: 2.4 }); this.mat = mat; this.im = {};
-    sk.base ??= kit(k => k.cyl(0.34, 0.4, 0.05, 20, { c: def.accent, g: 0.5, p: [0, 0.025, 0] })); sk.halo ??= kit(k => k.tor(0.4, 0.022, 6, 36, { c: '#ffffff', g: 1, r: [Math.PI / 2, 0, 0] })); sk.goal ??= kit(k => k.tor(6.6, 0.26, 10, 72, { c: def.accent, g: 1.1 }).tor(7.2, 0.08, 6, 72, { c: '#ffffff', g: 1 })); sk.Q ??= (CARRIERS[def.id] || CARRIERS.garden)();
+    sk.A ??= (WALLS[def.id] || WALLS.garden)(); sk.base ??= kit(k => k.cyl(0.34, 0.4, 0.05, 20, { c: def.accent, g: 0.5, p: [0, 0.025, 0] })); sk.halo ??= kit(k => k.tor(0.4, 0.022, 6, 36, { c: '#ffffff', g: 1, r: [Math.PI / 2, 0, 0] })); sk.goal ??= kit(k => k.tor(6.6, 0.26, 10, 72, { c: def.accent, g: 1.1 }).tor(7.2, 0.08, 6, 72, { c: '#ffffff', g: 1 })); sk.Q ??= (CARRIERS[def.id] || CARRIERS.garden)();
     // 門は、くぐり口の上端がカメラの目線より上に来る大きさまで広げる。目線より上にある物は、先の床に決して重ならない
     { const a = sk.G.attributes.position; let lo = 99; for (let i = 0; i < a.count; i++) if (Math.abs(a.getX(i)) < 2.2 && a.getY(i) > 1.2) lo = Math.min(lo, a.getY(i)); this.gs = Math.max(1, 6.3 / lo); sk.G.scale(this.gs, this.gs, this.gs); }
-    for (const k in sk) { const max = { G: 24, goal: 2, C: 4, P: 300, H: 260, R: 260, base: 400 }[k] ?? 170, im = new T.InstancedMesh(sk[k], mat, max); im.castShadow = quality > 0 && !['halo', 'base', 'gem'].includes(k); im.receiveShadow = quality > 1; im.instanceColor = new T.InstancedBufferAttribute(new Float32Array(max * 3).fill(1), 3); im.instanceMatrix.setUsage(T.DynamicDrawUsage); this.im[k] = im; this._add(im); }
+    for (const k in sk) { const max = { G: 24, goal: 2, C: 4, P: 300, H: 260, A: 260, R: 260, base: 400 }[k] ?? 170, im = new T.InstancedMesh(sk[k], mat, max); im.castShadow = quality > 0 && !['halo', 'base', 'gem'].includes(k); im.receiveShadow = quality > 1; im.instanceColor = new T.InstancedBufferAttribute(new Float32Array(max * 3).fill(1), 3); im.instanceMatrix.setUsage(T.DynamicDrawUsage); this.im[k] = im; this._add(im); }
     if (course) this.setCourse(course);
   }
   _add(m) { m.frustumCulled = false; this.g.add(m); }
-  setCourse(c) { this.c = c; this.L = c.tileLen; this.air = airProfile(c); this.taken.clear(); }
+  setCourse(c) { this.c = c; this.L = c.tileLen; this.air = airProfile(c); this.rv = revealRows(c.timing); this.taken.clear(); }
   put(k, x, y, z, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0, b = 1) { const im = this.im[k], i = im.count; if (i >= im.instanceMatrix.count) return; m4.compose(p.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), s.set(sx, sy, sz)); im.setMatrixAt(i, m4); im.instanceColor.setXYZ(i, b, b, b); im.count++; }
   // pos: 現在の列(実数)  ball:{x,y,grounded}  sig:{beat,...}
   update(pos, t, ball, sig, opts = {}) {
@@ -62,6 +62,8 @@ export class Track {
           let x = X, y = 0, rx = 0, ry = 0, rz = 0, sc = 1, em = 0; const w0 = view - da - sd * 7, tin = flat ? 1 : cl(w0 / 13);
           if (tin <= 0) continue; if (tin < 1) { const o = d.tileIn(tin, sd, l); y += o.y || 0; x += o.x || 0; rx += o.rx || 0; ry += o.ry || 0; rz += o.rz || 0; sc = o.s ?? 1; }
           if (ch === 'r' && !flat) { const u = back((sub * 1.6 - da) / (sub * 0.6)); y -= 1.9 * (1 - u); em += da < sub * 1.6 && da > 0 ? 0.5 : 0; }
+          if (ch === 'n' && !flat) { const w = this.rv, u = back((w - da) / (w * 0.45)); y -= 3.4 * (1 - u); em += da < w && da > 0 ? 0.6 : 0; }
+          if (ch === 'v') { if (flat) { sc = 0.62; } else { const w = this.rv, u = cl((w - da) / (w * 0.7)); if (u >= 1) continue; y += Math.sin(t * 5 + r * 1.7 + l) * 0.035 - u * u * 7; rx += u * (sd - 0.5) * 4; rz += u * (sd - 0.4) * 3; sc *= 1 - u * 0.5; } } // 幻: かすかに揺れ、乗る直前に落ちる
           if (ch === 'm' && !flat && da > sub) { const b = da / sub, k0 = Math.floor(b), f = b - k0, dir = sd > 0.5 ? 1 : -1, o = k => k <= 0 ? 0 : (k & 1 ? dir : -dir) * 0.8; const j = Math.floor(r / sub); x += o(k0) + (o(k0 - 1) - o(k0)) * ss(1 - f / 0.3) * 1; void j; }
           const under = ball && ball.on && Math.abs(da) < 0.6 + 0.1 && Math.abs(ball.x - x) < 0.62; if (under) y -= 0.05; else if (ball && da < 0 && da > -3 && !flat) y -= 0.05 * Math.exp(da * 2) * (Math.abs(ball.x - x) < 0.7 ? 1 : 0);
           if (!flat && da < 0) { if (ch === 'c') { const u = Math.max(0, -da / sub - 0.15); y -= u * u * 9; rx += u * (sd - 0.5) * 5; rz += u * (sd - 0.4) * 4; } else if (da < -3 / L) { const u = cl((-da - 3 / L - sd * 2) * L / 7), o = d.tileOut(u, sd, l); y += o.y || 0; x += o.x || 0; rx += o.rx || 0; rz += o.rz || 0; sc *= o.s ?? 1; } } else if (ch === 'c' && da < sub * 0.6 && !flat) { x += Math.sin(t * 60 + sd * 9) * 0.012; }
@@ -82,9 +84,10 @@ export class Track {
           case 'O': { // 手前へ転がってくる。まだ床の現れていない遠くでは出さず、床の切れ目は世界ごとの乗り物が下から支えて渡す
             const off = flat ? 0 : Math.max(-4, da) * 0.8, at = r + off, k = flat ? 1 : back((view - 15 - da - off) / 6) * past; if (k <= 0.01) break; const gap = i => i >= 0 && i < c.rows && c.floor[i][l] === '.' ? 1 : 0, i0 = Math.floor(at), w = flat ? 0 : ss((gap(i0) + (gap(i0 + 1) - gap(i0)) * (at - i0)) * 1.7), y = w * 0.05 * Math.sin(t * 5 + sd * 9);
             this.put('O', X, 0.42 + y, z - off * L, k, k, k, (pos - r) * L * 2.3, 0, 0, b); if (w > 0.02) this.put('Q', X, y - (1 - w) * 0.5, z - off * L, k * (0.4 + 0.6 * w), k * w, k * (0.4 + 0.6 * w), 0, 0, 0, 1.15 + sig.beat * 0.4); break; }
+          case 'A': { const u = flat ? 1 : ss((view - 12 - da) / 7) * (1 - ss((-da * L - 0.9) / 1.2)); if (u > 0.01) this.put('A', X, this.air[r] + 0.42 - (1 - u) * 1.6, z, 0.5 + 0.5 * u, u, 1, 0, 0, 0, b); break; }
           case 'B': this.put('B', X, 0, z, 1, g, 1, 0, 0, 0, b); break;
-          case 'T': { const u = flat ? 1 : back((sub * 4.15 - da - 0) / (sub * 0.42)) * (1 - ss((-da * L - 2.5) / 3)), w = flat ? 0.7 : 2.3, X2 = flat ? 3.1 : 4.7; for (const s of [-1, 1]) { this.put('base', s * X2, 0, z, w * 1.25, 1, w * 1.25, 0, 0, 0, da > sub * 3.7 ? 1.5 + Math.sin(t * 30) * 0.6 : 0.8 + sig.beat); if (u > 0.02) this.put('P', s * X2, 0, z, w, u * w * (1.15 + 0.35 * h(r, s + 9)) * (1 + sig.beat * 0.05), w, 0, d.turn ? h(r, s) * 6.28 : 0, flat ? 0 : -s * 0.05, b + (da > sub * 3.4 && da < sub * 4 ? 1 : 0)); } break; }
-          case 'W': { const v = flat ? 0 : frac(-da / sub), y = v < 0.1 ? 0 : v < 0.6 ? 4.6 * ss((v - 0.1) / 0.5) : v < 0.84 ? 4.6 : 4.6 * (1 - Math.pow((v - 0.84) / 0.16, 2.6)), w = flat ? 0.7 : 2, k = flat ? 1 : 1 - ss((-da * L - 4) / 3), X2 = flat ? 3.1 : 4.8; for (const s of [-1, 1]) { this.put('base', s * X2, 0.02, z, w * 1.5, 1, w * 1.5, 0, 0, 0, v < 0.2 ? 2.4 : 0.6); this.put('H', s * X2, y + (1 - g * k) * 14, z, w, w, w, 0, 0, 0, v < 0.12 ? 1.8 : 1); } break; }
+          case 'T': if ((sig.deco ?? 1) < 1 && Math.floor(r / (sub * 2)) & 1) break; { const u = flat ? 1 : back((sub * 4.15 - da - 0) / (sub * 0.42)) * (1 - ss((-da * L - 2.5) / 3)), w = flat ? 0.7 : 2.3, X2 = flat ? 3.1 : 4.7; for (const s of [-1, 1]) { this.put('base', s * X2, 0, z, w * 1.25, 1, w * 1.25, 0, 0, 0, da > sub * 3.7 ? 1.5 + Math.sin(t * 30) * 0.6 : 0.8 + sig.beat); if (u > 0.02) this.put('P', s * X2, 0, z, w, u * w * (1.15 + 0.35 * h(r, s + 9)) * (1 + sig.beat * 0.05), w, 0, d.turn ? h(r, s) * 6.28 : 0, flat ? 0 : -s * 0.05, b + (da > sub * 3.4 && da < sub * 4 ? 1 : 0)); } break; }
+          case 'W': if ((sig.deco ?? 1) < 1 && Math.floor(r / (sub * 2)) & 1) break; { const v = flat ? 0 : frac(-da / sub), y = v < 0.1 ? 0 : v < 0.6 ? 4.6 * ss((v - 0.1) / 0.5) : v < 0.84 ? 4.6 : 4.6 * (1 - Math.pow((v - 0.84) / 0.16, 2.6)), w = flat ? 0.7 : 2, k = flat ? 1 : 1 - ss((-da * L - 4) / 3), X2 = flat ? 3.1 : 4.8; for (const s of [-1, 1]) { this.put('base', s * X2, 0.02, z, w * 1.5, 1, w * 1.5, 0, 0, 0, v < 0.2 ? 2.4 : 0.6); this.put('H', s * X2, y + (1 - g * k) * 14, z, w, w, w, 0, 0, 0, v < 0.12 ? 1.8 : 1); } break; }
           case 'G': this.put('G', 0, 0, z, flat ? 1 / this.gs : 1, flat ? 1 / this.gs : g, flat ? 1 / this.gs : 1, 0, 0, 0, da < 0 ? 1 + 3 * Math.exp(da * 0.5) : 0.8 + sig.beat * 0.5); break;
           case '*': if (!this.taken.has(r * 5 + l)) { const a = this.air[r]; this.put('gem', X, 0.48 + a + Math.sin(t * 3 + r) * 0.05, z, g * (0.95 + sig.beat * 0.12), undefined, undefined, 0, t * 2.2 + r, 0, 1 + sig.beat * 0.4); } break;
           case 'C': { const got = this.taken.has(r * 5 + l), u = got ? Math.min(1, Math.max(0, pos - r) / sub) : 0; if (u < 1) this.put('C', X, 0.75 + this.air[r] + u * 3 + Math.sin(t * 2) * 0.07, z, g * (1 - u), undefined, undefined, 0, t * 1.5 + u * 12, 0, 1.2 + sig.beat * 0.6 + u * 3); break; }
