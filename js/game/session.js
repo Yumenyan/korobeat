@@ -48,13 +48,13 @@ export class Session {
   }
   sound(fadeIn) { this.a.hush(); this.pre = new Set(); this.pi = Math.max(0, Math.ceil(this.row)); this.ci = this.cues.findIndex(q => q.r >= this.row); if (this.ci < 0) this.ci = this.cues.length; const t = this.c.timing, m = this.c.music, s = t.rowToTime(this.row); if (this.buf) this.a.play(this.buf, s, { gain: m.gain ?? 1, shift: m.audioShift || 0, fadeIn, rate: this.rate }); else { this.a.stop(); this.free = s; } }
   setTarget(x) { const m = this.row < 0 ? this.N / 2 - 0.95 /* 助走路の幅。ここからは絶対に落ちない */ : this.XM; this.tx = Math.max(-m, Math.min(m, x)); }
-  // 反転。flip=天井を走る(画面が上下さかさま) swap=動かした向きと逆へ進む。天井では左右の見え方も入れ替わるので、指とボールの向きがそろうように符号を合わせる
+  // 反転。flip=天井を走る(画面の上下だけが入れ替わり、左右はそのまま) swap=動かした向きと逆へ進む
   turned(k) { let v = 0; for (const e of this.rev[k]) { if (e[0] > this.row) break; v = e[2]; } return v > 0.5; }
-  nudge(dx) { this.setTarget(this.tx + (this.turned('flip') !== this.turned('swap') ? -dx : dx)); }
+  nudge(dx) { this.setTarget(this.tx + (this.turned('swap') ? -dx : dx)); }
   // マウスの位置についていく操作。v=カーソルの指すレーン。反転の境目でボールが急に飛ばないよう、動かした分だけ進め、戻ったあとは動かしながら少しずつカーソルへ寄せる
   aim(v) {
-    const f = this.turned('flip') ? -1 : 1, w = this.turned('swap'), home = f * v; if (this.av == null) { this.av = v; this.af = f; if (w) this.loose = true; else this.setTarget(home); return; }
-    const d = (v - this.av) * f; this.av = v; if (this.af !== f) { this.af = f; this.loose = true; } if (w) { this.loose = true; return this.setTarget(this.tx - d); } if (this.in('wind')) { this.loose = true; return this.setTarget(this.tx + d); } if (!this.loose) return this.setTarget(home);
+    const w = this.turned('swap'), home = v; if (this.av == null) { this.av = v; if (w) this.loose = true; else this.setTarget(home); return; }
+    const d = v - this.av; this.av = v; if (w) { this.loose = true; return this.setTarget(this.tx - d); } if (this.in('wind')) { this.loose = true; return this.setTarget(this.tx + d); } if (!this.loose) return this.setTarget(home);
     const x = this.tx + d, gap = home - x, s = Math.abs(d) * 0.6; if (Math.abs(gap) <= s) this.loose = false; this.setTarget(Math.abs(gap) <= s ? home : x + Math.sign(gap) * s);
   }
   // 盲目タイルを踏んだか

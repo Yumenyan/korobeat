@@ -5,7 +5,7 @@
 //  - 仕掛けの重い区間ほど、動きそのものは控えめにする(レベルが上がるほど、この手加減が小さくなる)
 //  - 盲目の区間は、入る直前に見えていた長さまで。見て覚えた形をそのままなぞれば抜けられる
 //  - 1つの動きの猶予が SAFE ミリ秒(31で17、38で12)を割る譜面は選ばない
-import { packGrid, mulberry, BLIND, FLOOR, OBJ, laneX, zone } from './format.js'; import { choreograph } from './choreo.js'; import { gradeMaster } from './grade.js'; import { supported, solve, fold } from './rules.js'; import { chartFor } from './difficulty.js';
+import { packGrid, mulberry, BLIND, FLOOR, OBJ, laneX, zone } from './format.js'; import { choreograph } from './choreo.js'; import { gradeMaster } from './grade.js'; import { supported, solve, fold, hitAt, ringMiss, BALL_R } from './rules.js'; import { chartFor } from './difficulty.js';
 export const M_MIN = 31, M_MAX = 40, SAFE = lv => Math.max(12, Math.min(17, 17 - (lv - 33)));
 // 使う仕掛けと、自動で入り始めるレベル。制作画面で1つずつ入り切りできる
 // from=入り始めるレベル load=重さ(猶予が何分の1に感じられるか) ease=その区間で動きをどれだけ控えるか g=種類。同じ種類どうしは重ねない
@@ -17,7 +17,7 @@ export const TRICKS = {
   near: { name: '短い視界', from: 34, load: 1.4, ease: 0.28, g: 'eye' }, bolt: { name: '稲光', from: 34, load: 1.5, ease: 0.35, g: 'eye' }, blind: { name: '盲目タイル', from: 35, load: 1.75, ease: 0.7, g: 'eye' }, lag: { name: '時間差操作', from: 36, load: 1.65, ease: 0.5, g: 'hand' },
 };
 export const tricksFor = lv => Object.keys(TRICKS).filter(k => lv >= TRICKS[k].from);
-const HARSH = ['flip', 'swap', 'slip', 'wind', 'lag', 'twin'], fits = (a, k) => !a.some(q => q === k || TRICKS[q].g === TRICKS[k].g || (k === 'fade' && q === 'blind') || (q === 'fade' && k === 'blind') || (k === 'twin' && q === 'ring') || (k === 'ring' && q === 'twin')); // HARSH=切り替わる瞬間に息つぎが要るもの
+const HARSH = ['swap', 'slip', 'wind', 'lag', 'twin'], fits = (a, k) => !a.some(q => q === k || TRICKS[q].g === TRICKS[k].g || (k === 'fade' && q === 'blind') || (q === 'fade' && k === 'blind') || (k === 'twin' && q === 'ring') || (k === 'ring' && q === 'twin')); // HARSH=切り替わる瞬間に息つぎが要るもの
 const lim = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v)), hash = (s, n) => { let h = 2166136261 ^ n; for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return (h ^ h >>> 15) >>> 0; };
 // 仕掛けの区間を決める → [{kind:[...], a, b}] (列)。同じ名前の区間には同じ仕掛けが帰ってくる。
 // 1曲で使う種類はしぼり、曲ごとに顔ぶれを変える。31でも曲の半分以上は何かの仕掛けの中を走る
@@ -28,8 +28,8 @@ export function plan(c, { level, use, seed = 1 }) {
   while (b < nb - 1) {
     const s = at(b), rng = mulberry(hash(s.label + (b - s.bar), seed * 131)), id = s.label + ':' + (b - s.bar); let k = mem[id]; const hot = s.energy >= top - 0.12;
     if (!k) { k = [P[turn++ % P.length]]; const more = hot ? 0.55 + h * 0.45 : 0.15 + h * 0.6, pool = [...P, ...side]; for (let i = 0, p = more; i < (h > 0.8 ? 2 : 1); i++, p *= 0.4) if (rng() < p) { const j = Math.floor(rng() * pool.length); for (let q = 0; q < pool.length; q++) { const w = pool[(j + q) % pool.length]; if (fits(k, w)) { k = [...k, w]; break; } } } mem[id] = k; }
-    const dark = k.includes('blind'), n = Math.min(nb - 1 - b, len(dark ? 2.4 + h * 1.6 : 4.2 + h * 2 + rng() * 2.4)); if (n < 1) break;
-    out.push({ kind: k, a: b * bar, b: (b + n) * bar }); b += n + len(lim(2.6 - h * 1.3 + rng() * 1.2 - s.energy * 0.9, 0.6, 4));
+    const dark = k.includes('blind'), n = Math.min(nb - 1 - b, len(dark ? 2.4 + h * 1.6 : 5 + h * 2 + rng() * 2.4)); if (n < 1) break;
+    out.push({ kind: k, a: b * bar, b: (b + n) * bar }); b += n + len(lim(4.6 - h * 2.4 + rng() * 1.6 - s.energy * 0.9, 0.8, 6)); /* 間は、配置だけで攻める所 */
   }
   // 自分で選んだ仕掛けは、短い曲でも1回は出す
   if (!use.free) for (const k of use) if (out.length && !out.some(s => s.kind.includes(k))) { const s = out.find(s => fits(s.kind, k) && s.kind.length < 3) || out[out.length - 1 - use.indexOf(k) % out.length]; if (fits(s.kind, k)) s.kind = [...s.kind, k]; else if (out.length > 1) s.kind = [k]; if (k === 'blind') s.b = Math.min(s.b, s.a + len(2.4 + h * 1.6) * bar); }
@@ -61,6 +61,17 @@ function pair(g) {
 function rings(g, P, level) {
   const N = g.floor[0].length, sub = g.timing.sub, x0 = laneX(0, N), every = level >= 34 ? sub : sub * 2; for (const s of P) if (s.kind.includes('ring')) for (let r = s.a; r < s.b; r++) { if ((r - s.a) % every || g.routeY[r] > 0 || jumpAt(g, r)) continue; const l = Math.round(g.route[r] - x0), d = Math.abs(g.route[r] - x0 - l); if (d < 0.25 && Math.abs(g.route[r + 1] - g.route[r]) < 0.45 && Math.abs(g.route[r - 1] - g.route[r]) < 0.45 && (g.obj[r][l] === '.' || g.obj[r][l] === '*')) { if (g.obj[r][l] === '*') { const e = [r + 1, r - 1, r + 2].find(q => q > 0 && q < g.rows && !(g.routeY[q] > 0) && g.obj[q][Math.round(g.route[q] - x0)] === '.'); if (e == null) continue; g.obj[e][Math.round(g.route[e] - x0)] = '*'; } g.obj[r][l] = 'Y'; } }
 }
+// 仕上げ。動く瞬間の両脇に、当たる物を1つずつ置いて詰める。置くたびに猶予を測り、下限を割る物は置かない。
+// 地上は壁と見えない壁(初見殺し)、床のない所と空中は光線と浮き壁。want=目標の正確さ(EXPERTより上)
+function press(g, want, safe, edge, seed) {
+  const N = g.floor[0].length, x0 = laneX(0, N), rps = g.timing.rowsPerSec(0), ms = 1000 / rps, sub = g.timing.sub, tw = zone(g, 'twin'), rt = g.route, ry = g.routeY, z = mulberry(seed * 389 + 23), st = Math.max(0.1, 0.008 * rps), top = 0.1 * rps, R = g.rows;
+  const at = q => { q = Math.max(0, Math.min(R - 1, q)); const i = Math.floor(q), f = q - i; return rt[i] + ((rt[i + 1] ?? rt[i]) - rt[i]) * f; }, ok1 = (r, x) => (ry[r] > 0 || supported(g.floor[r], x)) && hitAt(g.obj[r], x, ry[r], BALL_R * 0.5) < 0, ok = (r, x) => ok1(r, x) && !(tw?.[r] && !ok1(r, -x)) && !ringMiss(g.obj[r], x);
+  const slack = r => { let a = 0, b = 0; while (a < top && ok(r, at(r + a + st))) a += st; while (b < top && ok(r, at(r - b - st))) b += st; return Math.min(a, b) * ms; };
+  const C = []; for (let r = sub * 8; r < R - sub * 4; r++) { const wd = Math.max(1, Math.round(rps * 0.12)); if (Math.max(Math.abs(rt[r] - rt[r - wd]), Math.abs(rt[r + wd] - rt[r])) < 0.5 || jumpAt(g, r) || edge.some(e => Math.abs(r - e) < rps * 0.5)) continue; C.push([z(), r]); } C.sort((a, b) => a[0] - b[0]);
+  let i = 0; for (let round = 0; round < 6 && i < C.length; round++) { if (gradeMaster(g, true).exact >= want) break; const end = Math.min(C.length, i + Math.max(4, Math.ceil(C.length * 0.18)));
+    for (; i < end; i++) { const r = C[i][1], tight = z(), air = ry[r] > 0; for (const l of z() < 0.5 ? [...Array(N).keys()] : [...Array(N).keys()].reverse()) { const d = Math.abs(laneX(l, N) - rt[r]); if (d < 0.7 || d > 1.5 || g.obj[r][l] !== '.') continue; const s0 = slack(r); if (s0 < safe + 8) break;
+        const gap = g.floor[r][l] === '.' || g.floor[r][l] === 'v', ch = air ? (z() < 0.5 ? 'A' : 'L') : gap ? 'L' : z() < 0.35 ? 'Z' : z() < 0.5 ? 'L' : 'P'; g.obj[r][l] = ch; const s1 = slack(r); if (s1 < safe + (tight < 0.4 ? 1.5 : 6) || s1 >= s0) g.obj[r][l] = '.'; } } }
+}
 // 猶予が下限を割った所だけ、道すじのすぐ脇の物をどけ、床を1マス足す
 function loosen(g, safe) {
   const N = g.floor[0].length, x0 = laneX(0, N), tw = zone(g, 'twin'); for (let it = 0; it < 6; it++) {
@@ -70,11 +81,11 @@ function loosen(g, safe) {
     if (!hit) break; if (it > 2) { const s = solve(g, { speed: 14 }); g.route = s.route; g.routeY = s.routeY; g.issues = s.issues; }
   } if (drift(g)) { for (let i = 0; i < 4 && drift(g, true); i++); } g.G = gradeMaster(g);
 }
-export function make(c, { level, lanes = 7, use = tricksFor(level), power, seed = 1, blind = 0 }) {
-  const rps = c.timing.rowsPerSec(0), bar = c.timing.sub * c.timing.bpb, P = plan(c, { level, use, seed: (c.params?.seed || 1) * 7 + seed }), h = lim((level - M_MIN) / 7), soft = 1 - h * 0.45, pre = Math.round(rps * 0.2), post = Math.round(rps * (0.46 - h * 0.12));
+export function make(c, { level, lanes = 7, use = tricksFor(level), power, seed = 1, blind = 0, want = 0 }) {
+  const rps = c.timing.rowsPerSec(0), bar = c.timing.sub * c.timing.bpb, P = plan(c, { level, use, seed: (c.params?.seed || 1) * 7 + seed }), h = lim((level - M_MIN) / 7), soft = 0.2 - h * 0.15, pre = Math.max(1, Math.round(rps * 0.1)), post = Math.round(rps * (0.32 - h * 0.05));
   const edge = P.flatMap(s => s.kind.some(k => HARSH.includes(k)) ? [s.a, s.b, ...(s.kind.includes('twin') ? [s.a + c.timing.sub] : [])] : []), ease = r => { let v = 0; for (const s of P) if (r >= s.a - bar / 4 && r < s.b) for (const k of s.kind) v += TRICKS[k].ease; return Math.min(1, v) * soft; }, calm = (a, b) => edge.some(e => a < e + post && b > e - pre);
   const src = { ...c, gen: 2, local: undefined, events: (c.events || []).filter(e => !(e[1] in TRICKS)) }, g = choreograph(src, { d: 'm', power, trick: 1, seed: seed * 977 + (c.params?.seed || 1), lanes, ease: P.length ? ease : null, calm: edge.length ? calm : null });
-  g.events = [...src.events, ...P.flatMap(s => s.kind.filter(k => k !== 'blind' && k !== 'ring').flatMap(k => [[s.a, k, 1], [Math.min(s.b, c.rows - 1), k, 0]]))].sort((a, b) => a[0] - b[0] || a[2] - b[2]); g.blind = blind || (level >= 37 ? BLIND + 2 : BLIND); hone(g, power, level, seed); darken(g, P, level, seed); pair(g); if (g.events.some(e => e[1] === 'twin')) again(g); rings(g, P, level); g.safe = SAFE(level); for (let i = 0; i < 4; i++) { loosen(g, g.safe); again(g); if (!unfair(g)) break; } return g;
+  g.events = [...src.events, ...P.flatMap(s => s.kind.filter(k => k !== 'blind' && k !== 'ring').flatMap(k => [[s.a, k, 1], [Math.min(s.b, c.rows - 1), k, 0]]))].sort((a, b) => a[0] - b[0] || a[2] - b[2]); g.blind = blind || (level >= 37 ? BLIND + 2 : BLIND); hone(g, power, level, seed); darken(g, P, level, seed); pair(g); if (g.events.some(e => e[1] === 'twin')) again(g); rings(g, P, level); g.safe = SAFE(level); if (want) { again(g); loosen(g, g.safe); again(g); for (let i = 0; i < 2; i++) { press(g, want, g.safe, edge, seed + i * 50); again(g); if (g.G.min < g.safe) { loosen(g, g.safe); again(g); } } } for (let i = 0; i < 4; i++) { loosen(g, g.safe); again(g); if (!unfair(g)) break; } return g;
 }
 // 遅い曲で、列と列の間に床のない所を長く通っていないか。fill なら床を足して直す
 function drift(g, fill) {
@@ -89,11 +100,15 @@ function again(g) { const s = solve(g, { speed: 14 }); g.route = s.route; g.rout
 export function unfair(g) { let n = g.issues.length; const F = fold(g).floor; for (let r = 1; r < g.rows; r++) { if (g.routeY[r] || g.routeY[r - 1]) continue; const m = (g.route[r] + g.route[r - 1]) / 2; if (!supported(F[r], m) && !supported(F[r - 1], m)) n++; } return n + drift(g) + jerk(g) + (g.G.min < g.safe ? 1 : 0); }
 export const pick = g => ({ lanes: g.floor[0].length, floor: packGrid(g.floor), obj: packGrid(g.obj), events: g.events, blind: g.blind, level: Math.round(g.G.level) });
 // ねらったレベルのMASTER譜面を作る。1手ごとに yield するので、画面を止めずに進められる。戻り値は c.master に入れる形
-export function* aimMaster(c, { level = M_MIN, lanes = 7, use, blind, tries = 48, seed = 1 } = {}) {
-  if (!use) { use = tricksFor(level); use.free = 1; } /* おまかせのときは、曲ごとに顔ぶれをしぼる */ let p = 0.25 + (level - M_MIN) * 0.16, best = null; const X = chartFor(c, 'x'), xz = X === c ? -9 : gradeMaster(X).z; // 仕掛けの重さを抜きにしても、同じ曲のEXPERTより難しい動きをさせる
+// 配置の濃さ。1秒あたりの、空中での避け(浮き壁や光線のある跳躍と、空中での横移動)と、初見で読めない所の数
+export function punch(g, G = g.G) {
+  let air = 0, ax = 0, wall = 0; for (let r = 1; r < g.rows; r++) { if (!(g.routeY[r] > 0)) { wall = 0; continue; } if (!(g.routeY[r - 1] > 0)) ax = g.route[r]; if (!wall && g.obj[r].some(o => o === 'A' || o === 'L')) { wall = 1; air++; } if (Math.abs(g.route[r] - ax) > 0.8) { air++; ax = g.route[r]; } } return { air: air / G.sec, trap: G.hid / G.sec };
+}
+export function* aimMaster(c, { level = M_MIN, lanes = 7, use, blind, tries = 40, seed = 1 } = {}) {
+  if (!use) { use = tricksFor(level); use.free = 1; } /* おまかせのときは、曲ごとに顔ぶれをしぼる */ let p = 0.25 + (level - M_MIN) * 0.16, best = null; const X = chartFor(c, 'x'), XG = X === c ? null : gradeMaster(X, true), xz = XG ? XG.z : -9, wx = Math.max(3.75, XG ? XG.exact + 0.1 : 0) + lim((level - M_MIN) / 7) * 0.3, bare = g => { const m = gradeMaster(g, true); return Math.max(0, Math.max(1.3, xz + 0.15) - m.z) * 5 + Math.max(0, (XG ? XG.exact + 0.06 : 3.6) - m.exact) * 6; }, xp = XG ? punch(X, XG) : { air: 0, trap: 0 }, want = { air: Math.max(0.7, xp.air * 1.15), trap: Math.max(0.6, xp.trap * 1.1) }, thin = g => { const q = punch(g); return Math.max(0, 1 - q.air / want.air) * 4 + Math.max(0, 1 - q.trap / want.trap) * 4; }; // 仕掛けに慣れきっても、同じ曲のEXPERTより難しい配置にする
   for (let i = 0; i < tries; i++) {
-    const q = lim(p + ((i * 0.618) % 1 - 0.5) * (i < 4 ? 0.1 : 0.45), -0.5, 2.4), g = make(c, { level, lanes, use, blind, power: q, seed: seed + (i >> 1) * 3 }), e = g.G.level - level, s = Math.abs(e) + unfair(g) * 9 + Math.max(0, xz + 0.12 + g.G.mind * 1.6 - g.G.z) * 12 + (use.length > 1 ? Math.max(0, 0.5 - burden(g).reduce((a, v) => a + (v > 1), 0) / g.rows) * 12 : 0); /* 仕掛けのない所が半分を超える譜面は選ばない */ p = lim(p - e * 0.09, -0.4, 2.2);
-    if (!best || s < best.s) best = { s, g, q }; if (s < 0.35) break; yield i / tries;
+    const q = lim(p + ((i * 0.618) % 1 - 0.5) * (i < 4 ? 0.1 : 0.45), -0.5, 2.4), g = make(c, { level, lanes, use, blind, want: wx, power: q, seed: seed + (i >> 1) * 3 }), e = g.G.level - level, s = Math.abs(e) + Math.max(0, M_MIN - 0.4 - g.G.level) * 1.5 + unfair(g) * 999 + bare(g) + (use.length > 1 ? thin(g) + Math.max(0, 0.35 - burden(g).reduce((a, v) => a + (v > 1), 0) / g.rows) * 12 : 0); /* 空中避けや初見殺しがEXPERTより薄い譜面、仕掛けのほとんどない譜面は選ばない */ p = lim(p - e * 0.09, -0.4, 2.2);
+    if (!best || s < best.s) best = { s, g, q }; if (s < 0.6) break; yield i / tries;
   }
   return { ...pick(best.g), aim: level, use: [...new Set([...best.g.events.filter(e => e[1] in TRICKS).map(e => e[1]), ...(best.g.floor.some(r => r.includes('b')) ? ['blind'] : []), ...(best.g.obj.some(r => r.includes('Y')) ? ['ring'] : [])])], at: [Math.round(best.q * 1000) / 1000], bad: unfair(best.g) };
 }

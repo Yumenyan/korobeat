@@ -78,7 +78,7 @@ const pick = (T, rng, used, ok) => { let t = 0; const w = {}; for (const k in T)
 const cool = used => { for (const k in used) used[k] *= 0.9; };
 
 // g={floor,obj} に配置を着せる。know=研究配置の濃さ(0〜1) skill=腕前の配置の濃さ(0〜1) wide=両側を塞ぐ割合
-export function dress(g, { path, notes, jumps, rows, rps, sub, bar, half, kit, rng, rngAt, know, knowAt, skillAt, wideAt }) {
+export function dress(g, { path, notes, jumps, rows, rps, sub, bar, half, kit, rng, rngAt, know, knowAt, skillAt, wideAt, hard = false }) {
   N = g.floor[0].length; const { floor, obj } = g, uS = {}, uK = {}, uL = {}, uA = {}, used = {}, inR = r => r >= 0 && r < rows - 3, busy = r => path[r].air || floor[r].some(c => FLOOR[c].jump), sec = v => Math.max(1, Math.round(v * rps));
   const base = { path, floor, obj, kit, sec,
     real: (r, l) => l >= path[r].lo && l <= path[r].hi,
@@ -99,9 +99,9 @@ export function dress(g, { path, notes, jumps, rows, rps, sub, bar, half, kit, r
   const vary = z => { const a = z(), b = z(), c = z(), K = [...kit, 'F', 'E', 'l']; return { a, b, c, k: K[Math.floor(z() * K.length)], cad: [1, half, half, sub][Math.floor(z() * 4)], two: z() < wideAt(z.at) }; };
   let lastQ = -999; 
   notes.forEach((n, i) => {
-    const nx = notes[i + 1], { t, from, to } = n, skill = skillAt(t), kn = knowAt(t), gapQ = Math.round(rps * (4.4 - kn * 3)); if (!inR(t)) return; const lim = nx ? nx.t - nx.w : rows, z = rngAt(n); z.at = t;
+    const nx = notes[i + 1], { t, from, to } = n, skill = skillAt(t), kn = knowAt(t), gapQ = Math.round(rps * (hard ? 0.7 : 4.4 - kn * 3)); /* hard=MASTER。初見殺しをEXPERTの倍の間隔まで詰める */ if (!inR(t)) return; const lim = nx ? nx.t - nx.w : rows, z = rngAt(n); z.at = t;
     if (n.air) { // 空中: 通る列以外を、光線の筒・弾・浮き壁で囲む
-      const tp = jumps.find(j => j.J < t && j.t > t)?.t ?? t + 1, e = Math.min(tp, nx && nx.air ? lim : tp), k = pick(Object.fromEntries(Object.entries(AIR).map(([k, w]) => [k, [w]])), z, uA, () => true); if (z() > 0.35 + skill * 0.6) return; const len = Math.max(1, Math.min(e - t, sec(0.12 + z() * 0.2)));
+      const tp = jumps.find(j => j.J < t && j.t > t)?.t ?? t + 1, e = Math.min(tp, nx && nx.air ? lim : tp), k = pick(Object.fromEntries(Object.entries(AIR).map(([k, w]) => [k, [w]])), z, uA, () => true); if (z() > 0.35 + skill * 0.6 && !hard) return; const len = Math.max(1, Math.min(e - t, sec(0.12 + z() * 0.2)));
       for (let r = t; r < t + len; r++) for (let l = 0; l < N; l++) { if (l === path[r].lo) continue; if (r === t && obj[r][l] !== 'A') continue; const open = r > t && obj[t][l] !== 'L'; if (k === 'tunnel') { if (!open) obj[r][l] = 'L'; } else if (k === 'mixed' && (l + t) & 1) { if (!open) obj[r][l] = 'L'; } } if (k === 'bolts') for (let l = 0; l < N; l++) if (obj[t][l] === 'A' && (l + t) & 1) obj[t][l] = 'L'; used['空' + k] = (used['空' + k] || 0) + 1; return;
     }
     if (n.land) return; const dir = Math.sign(to - from), span = Math.abs(to - from), s = Math.max(0, t - n.w), q = Object.assign(Object.create(base), { s, t, from, to, dir, span, back: Math.max(0, Math.min(N - 1, from - dir * span)) }); if (s < bar) return;
@@ -110,7 +110,7 @@ export function dress(g, { path, notes, jumps, rows, rps, sub, bar, half, kit, r
       q.end = Math.min(rows - 3, lim, t + sec(0.45)); for (let r = t; r < q.end; r++) if (busy(r)) { q.end = r; break; } if (q.end - t >= 1) { const k = pick(STUDY, z, uS, T => span >= T[1]); if (k) { STUDY[k][2](q, vary(z)); used['研' + k] = (used['研' + k] || 0) + 1; lastQ = t; cool(uS); return; } } }
     if (z() < skill) { q.end = Math.min(rows - 3, lim, t + sec(0.6)); for (let r = t; r < q.end; r++) if (busy(r)) { q.end = r; break; } if (q.end <= t) q.end = t + 1; if (busy(t)) return; const room = q.end - t, k = pick(SKILL, z, uK, T => room >= T[1]); if (k) { SKILL[k][2](q, vary(z)); used['腕' + k] = (used['腕' + k] || 0) + 1; cool(uK); } }
   });
-  for (const { J, t } of jumps) { if (know <= 0 || t < bar * 2 || !inR(t + 3) || jumps.some(j => j.J === t) || rng() > knowAt(t) * 0.7) continue; rng.at = t; const l0 = path[J].lo, to = path[t].lo; if (l0 === to) continue; const q = Object.assign(Object.create(base), { s: t, t, end: t + 3, from: l0, to, l0, dir: Math.sign(to - l0), span: Math.abs(to - l0), back: l0 }); let ok = true; for (let r = t; r < t + 3; r++) if (path[r].air) ok = false; if (!ok) continue; const k = pick(LAND, rng, uL, () => true); LAND[k][1](q, vary(rng)); used['着' + k] = (used['着' + k] || 0) + 1; g.keep?.add(t); }
+  for (const { J, t } of jumps) { if (know <= 0 || t < bar * 2 || !inR(t + 3) || jumps.some(j => j.J === t) || rng() > knowAt(t) * (hard ? 0.95 : 0.7)) continue; rng.at = t; const l0 = path[J].lo, to = path[t].lo; if (l0 === to) continue; const q = Object.assign(Object.create(base), { s: t, t, end: t + 3, from: l0, to, l0, dir: Math.sign(to - l0), span: Math.abs(to - l0), back: l0 }); let ok = true; for (let r = t; r < t + 3; r++) if (path[r].air) ok = false; if (!ok) continue; const k = pick(LAND, rng, uL, () => true); LAND[k][1](q, vary(rng)); used['着' + k] = (used['着' + k] || 0) + 1; g.keep?.add(t); }
   return used;
 }
 

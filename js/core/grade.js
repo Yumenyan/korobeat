@@ -29,5 +29,6 @@ const MAP = [[-3.2, 6], [-1.863, 11], [-0.963, 14], [-0.742, 15], [-0.406, 17.87
 export function gradeOf(c) { const m = measure(c); let z = 0; for (const k in WT) z += (m[k] - WT[k][1]) * WT[k][0]; let i = 0; while (i < MAP.length - 2 && z > MAP[i + 1][0]) i++; const [a, u] = MAP[i], [b, v] = MAP[i + 1]; return { level: Math.max(1, u + (z - a) / (b - a) * (v - u)), z, ...m }; }
 // MASTERの体感レベル。EXPERTと同じ物差し(z)を、上へまっすぐ延ばす。EXPERTで一番難しい譜面が z=2.16 なので、そのはっきり上を31とする。
 // この辺りでは猶予が1割縮むだけで通しの成功率が何分の1にもなるので、1レベルの幅は EXPERT までより細かい
-export const M_AT = 2.4, M_STEP = 0.19;
-export function gradeMaster(c) { const m = measure(c, burden(c)); let z = 0; for (const k in WT) z += (m[k] - WT[k][1]) * WT[k][0]; z += m.mind * 1.6 + (m.exact - 4) * 0.35; /* 猶予の短さは、EXPERTまでより重く見る */ return { level: 31 + (z - M_AT) / M_STEP, z, ...m }; }
+export const M_AT = 2.2, M_STEP = 0.16;
+// bare=仕掛けの重さを一切数えない(仕掛けに慣れきった人にとっての、配置だけの難しさ)
+export function gradeMaster(c, bare) { const F = burden(c), m = measure(c, bare ? F.fill(1) : F.map(Math.sqrt)); /* 仕掛けは慣れるので、重さは半分だけ数える。残りは配置の難しさで満たす */ let z = 0; for (const k in WT) z += (m[k] - WT[k][1]) * WT[k][0]; z += m.mind * 1.6 + (m.exact - 4) * 0.35; /* 猶予の短さは、EXPERTまでより重く見る */ return { level: 31 + (z - M_AT) / M_STEP, z, ...m }; }
