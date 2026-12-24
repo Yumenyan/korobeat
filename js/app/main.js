@@ -1,8 +1,12 @@
-import { Engine } from '../game/engine.js'; import { AudioSys } from '../game/audio.js'; import { Session } from '../game/session.js'; import { SKINS } from '../game/skins.js'; import { TRAILS } from '../game/trails.js'; import { WORLD_DEFS } from '../game/worlds/index.js'; import { T } from '../game/patch.js';
+import { Engine, LOAD } from '../game/engine.js'; import { AudioSys } from '../game/audio.js'; import { Session } from '../game/session.js'; import { SKINS } from '../game/skins.js'; import { TRAILS } from '../game/trails.js'; import { WORLD_DEFS } from '../game/worlds/index.js'; import { T } from '../game/patch.js';
 import { WORLDS, showBpm } from '../core/format.js'; import { DIFFS, diffKey, chartFor, mirror, countGems } from '../core/difficulty.js'; import { store, save, rec, record, totalGems, projects } from './store.js'; import { lib, loadOfficial, loadCustom, fetchCourse, importKoro } from './library.js'; import { $, $$, el, esc, ic, toast, cur, loot } from './dom.js'; import * as M from './meta.js'; import * as home from './home.js'; import { wear, emblems, logo } from './skin.js';
 const canvas = $('#gl'), ui = $('#ui'), pad = $('#pad'), Q = { low: 0, mid: 1, high: 2 }, touchy = matchMedia('(pointer:coarse)').matches;
 const app = window.__app = { mode: 'boot', cur: null, tab: 'official', loaded: null, ses: null };
-let engine; try { engine = new Engine(canvas, Q[store.settings.quality] ?? (touchy ? 1 : 2)); } catch (e) { ui.innerHTML = '<div class="scr on" style="display:grid;place-items:center;text-align:center"><p>3D表示(WebGL2)を開始できませんでした。<br>ブラウザを最新版にするか、ハードウェアアクセラレーションを有効にしてください。</p></div>'; throw e; }
+// 「自動」は中くらいから始める。強いGPUだとわかる時だけ「高」から
+const strong = () => { try { const g = document.createElement('canvas').getContext('webgl2'), x = g.getExtension('WEBGL_debug_renderer_info'), n = x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''; g.getExtension('WEBGL_lose_context')?.loseContext(); return /RTX|Radeon RX|GTX 1[06]\d\d/i.test(n); } catch { return false; } };
+if (Date.now() - (store.loadAt || 0) > 6048e5) { delete store.load; delete store.lite; }
+const grade = k => k === 'auto' || !(k in Q) ? (store.lite ? [0, Math.max(4, store.load ?? 4)] : store.load != null ? [store.load ? 1 : 2, store.load] : strong() ? [2, 0] : [1, touchy ? 2 : 1]) : [Q[k], { low: 4, mid: 1, high: 0 }[k]];
+let engine; try { engine = new Engine(canvas, ...grade(store.settings.quality)); } catch (e) { ui.innerHTML = '<div class="scr on" style="display:grid;place-items:center;text-align:center"><p>3D表示(WebGL2)を開始できませんでした。<br>ブラウザを最新版にするか、ハードウェアアクセラレーションを有効にしてください。</p></div>'; throw e; }
 const audio = new AudioSys(); audio.setVol(store.settings.music, store.settings.sfx); audio.latency = store.settings.latency / 1000; engine.motion = store.settings.motion && !matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : 0.25; engine.ball.setSkin(store.skin); engine.ball.setTrail(store.trail); Object.assign(app, { engine, audio, mods: [] }); M.bind(() => lib.official);
 
 // ---------- 画面の骨組み ----------
@@ -135,7 +139,7 @@ function openSettings() {
   <div class="row"><label for="s_latency">音ズレの補正 <b id="lv">${S.latency}</b> ms<small>音より映像が早く見えるなら＋、遅く見えるなら−</small></label>${range('latency', -200, 300, 5)}</div><div class="row"><span>音ズレの確認<small>クリック音と玉の点灯がそろうように補正を動かしてください</small></span><button class="tile" id="metro"><i style="width:22px;height:22px;border-radius:50%;background:#0002" id="mdot"></i>鳴らす</button></div>
   <div class="row"><label for="s_quality">画質<small>「自動」は動作の重さに合わせて調整します</small></label><select id="s_quality" data-k="quality"><option value="auto">自動</option><option value="high">高</option><option value="mid">中</option><option value="low">低（軽い）</option></select></div>
   <div class="row"><label for="s_motion">画面の揺れ・傾き・道の曲がり</label><input class="sw" type="checkbox" id="s_motion" data-k="motion" ${S.motion ? 'checked' : ''}></div>${navigator.vibrate ? `<div class="row"><label for="s_vibrate">振動</label><input class="sw" type="checkbox" id="s_vibrate" data-k="vibrate" ${S.vibrate ? 'checked' : ''}></div>` : ''}`);
-  $('#s_mouse').value = S.mouse; $('#s_quality').value = S.quality; $$('.sheet [data-k]').forEach(i => i.oninput = () => { const k = i.dataset.k; S[k] = i.type === 'checkbox' ? i.checked : i.type === 'range' ? +i.value : i.value; if (k === 'latency') { $('#lv').textContent = S.latency; audio.latency = S.latency / 1000; } audio.setVol(S.music, S.sfx); engine.motion = S.motion ? 1 : 0.25; if (k === 'quality') { engine.scale = 1; engine.setQuality(Q[S.quality] ?? (touchy ? 1 : 2)); if (app.loaded) engine.setCourse(app.loaded.course); } save(); });
+  $('#s_mouse').value = S.mouse; $('#s_quality').value = S.quality; $$('.sheet [data-k]').forEach(i => i.oninput = () => { const k = i.dataset.k; S[k] = i.type === 'checkbox' ? i.checked : i.type === 'range' ? +i.value : i.value; if (k === 'latency') { $('#lv').textContent = S.latency; audio.latency = S.latency / 1000; } audio.setVol(S.music, S.sfx); engine.motion = S.motion ? 1 : 0.25; if (k === 'quality') { delete store.load; delete store.lite; const [q, l] = grade(S.quality); Object.assign(tn, { a: 0, n: 0, skip: 40, base: 0, off: false }); engine.setLoad(l); engine.setQuality(q); if (app.loaded) engine.setCourse(app.loaded.course); } save(); });
   let on = false; $('#metro').onclick = async () => { await audio.unlock(); on = !on; clearInterval(app.metro); if (!on) { app.loaded && preview(); return; } audio.stop(); const c = audio.c; let next = c.currentTime + 0.3; const q = []; app.metro = setInterval(() => { while (next < c.currentTime + 0.15) { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = 1600; g.gain.setValueAtTime(0.4, next); g.gain.exponentialRampToValueAtTime(0.001, next + 0.05); o.connect(g); g.connect(audio.sg); o.start(next); o.stop(next + 0.06); q.push(next); next += 0.6; } const v = c.currentTime - (c.outputLatency || c.baseLatency || 0) - S.latency / 1000; while (q.length > 1 && q[1] < v) q.shift(); const d = $('#mdot'); if (d) d.style.background = v >= q[0] && v < q[0] + 0.1 ? 'var(--a)' : '#0002'; }, 8); };
 }
 app.closeSheet = closeSheet; home.init(app, { openSheet, refresh: renderTop });
@@ -174,16 +178,19 @@ $('.info').onclick = async e => { const d = e.target.closest('[data-d]'); if (d)
 
 // ---------- 毎フレーム ----------
 const fit = () => { if (app.mode === 'studio' && app.fit) app.fit(); else { canvas.style.cssText = ''; engine.resize(innerWidth, innerHeight); } }; app.refit = fit; addEventListener('resize', fit); fit();
-// 自動画質: 重ければ解像度→品質の順に下げる。下げても速くならない(省電力などで元々fpsが低い)なら元に戻して以後は触らない
-const tn = { a: 0, n: 0, prev: 0, off: false };
+// 自動画質: 毎秒55コマを下回ったら、描く細かさを下げる。プレイ中でも効き、たどり着いた段は次に開いた時も使う(1週間で忘れ、あらためて測る)。
+// 画面の更新に合わせてコマ数は段階的にしか変わらないので、一番軽い段まで試してから判断する。それでも変わらなければ描画のせいではない(省電力など)ので元へ戻し、以後は触らない
+const tn = { a: 0, n: 0, skip: 20, base: 0, from: 0, off: false }, keepLoad = () => { store.load = engine.load; store.loadAt = Date.now(); save(); };
 function tune(raw) {
-  if (tn.off || raw > 0.25 || document.hidden) return; tn.a += raw; if (++tn.n < 90) return; const avg = tn.a / tn.n; tn.a = tn.n = 0; const sc = engine.scale || 1;
-  if (tn.prev) { if (avg > tn.prev * 0.88) { engine.scale = tn.ps; if (tn.pq !== engine.quality) engine.setQuality(tn.pq); else engine.resize(innerWidth, innerHeight, true); tn.off = true; tn.prev = 0; return; } tn.prev = 0; }
-  if (avg > 0.0215) { tn.prev = avg; tn.ps = sc; tn.pq = engine.quality; if (sc > 0.72) { engine.scale = sc - 0.2; engine.resize(innerWidth, innerHeight, true); } else if (engine.quality > 0 && app.mode !== 'play' && !app.race) engine.setQuality(engine.quality - 1); else tn.prev = 0; }
+  if (tn.off) return; if (raw > 0.25 || document.hidden) { tn.a = tn.n = 0; tn.skip = 20; return; } if (tn.skip > 0) { tn.skip--; return; } tn.a += raw; if (++tn.n < 40) return; const avg = tn.a / tn.n; tn.a = tn.n = 0;
+  if (avg < 0.0182) { if (tn.base) { tn.base = 0; keepLoad(); } return; }
+  if (!tn.base) { tn.base = avg; tn.from = engine.load; }
+  if (engine.load < LOAD.length - 1) { engine.setLoad(engine.load + (avg > 0.028 ? 2 : 1)); tn.skip = 12; return; }
+  tn.off = true; if (avg > tn.base * 0.92 && tn.from < engine.load) { engine.setLoad(tn.from); return; } store.lite = 1; keepLoad(); // 次に開いた時は影も省く
 }
 let lt = performance.now();
 function loop(now) {
-  requestAnimationFrame(loop); const raw = (now - lt) / 1000, dt = Math.min(0.05, raw); lt = now; const s = app.ses;
+  requestAnimationFrame(loop); if (engine.load > 0 && now - lt < 9.5) return; /* 120Hzの画面では1コマおきに描く。「高」なら毎コマ */ const raw = (now - lt) / 1000, dt = Math.min(0.05, raw); lt = now; const s = app.ses;
   if (app.capFrame) { app.capFrame(dt); return; }
   if (s && app.mode !== 'studio') { if (app.mode === 'paused' || app.mode === 'count') { if (app.mode === 'count' && !s.auto) s.move(dt); engine.frame(0, s.view()); return; } s.update(dt); app.race?.frame(dt); if (s.menu) { app.pvT += dt; if ((s.state !== 'play' || app.pvT > 32) && !app.loopF) { app.loopF = 1; audio.stop(0.6); fade(1, 450).then(() => { app.loopF = 0; if (app.ses === s && app.loaded) preview(); fade(0, 450); }); } } engine.frame(dt, s.view());
     if (app.mode === 'play') { const p = s.progress(); $('#hud .hbar>i').style.transform = `scaleX(${p})`; const t = Math.floor(p * 100) + '%', n = $('#hud .p b'); if (n.textContent !== t) n.textContent = t; }

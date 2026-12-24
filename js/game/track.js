@@ -4,7 +4,7 @@ import { kit, propMat, NOISE } from './kit.js';
 import { RoundedBoxGeometry } from '../../vendor/three.min.js';
 import { LANES, laneX, FLOOR, OBJ } from '../core/format.js';
 import { airProfile } from '../core/rules.js';
-import { rgb } from './env.js';
+import { rgb, send } from './env.js';
 import { CARRIERS } from './carriers.js';
 const m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), p = new T.Vector3(), s = new T.Vector3(), col = new T.Color();
 const cl = v => v < 0 ? 0 : v > 1 ? 1 : v, ss = v => (v = cl(v), v * v * (3 - 2 * v)), back = v => { v = cl(v) - 1; return 1 + 2.7 * v * v * v + 1.7 * v * v; }, frac = v => v - Math.floor(v);
@@ -92,8 +92,8 @@ export class Track {
       }
     }
     const gz = -(c.rows + 6) * L; if (c.rows + 6 - pos < view) { this.put('goal', 0, 2.8, gz, 1, 1, 1, 0, 0, t * 0.4, 1.2 + sig.beat); this.put('goal', 0, 2.8, gz - 0.5, 0.86, 0.86, 1, 0, 0, -t * 0.6, 0.7); }
-    this.tiles.count = n; this.tiles.instanceMatrix.needsUpdate = true; this.tiles.instanceColor.needsUpdate = true; this.aI.needsUpdate = true;
-    for (const k in this.im) { const i = this.im[k]; i.visible = i.count > 0; if (i.count) { i.instanceMatrix.needsUpdate = true; i.instanceColor.needsUpdate = true; } }
+    this.tiles.count = n; send(this.tiles.instanceMatrix, n); send(this.tiles.instanceColor, n); send(this.aI, n);
+    for (const k in this.im) { const i = this.im[k]; i.visible = i.count > 0; send(i.instanceMatrix, i.count); send(i.instanceColor, i.count); }
   }
   dispose() { this.g.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.(); o.dispose?.(); }); }
 }

@@ -1,13 +1,18 @@
 import { T, G } from './patch.js';
 import { Post } from './post.js'; import { Env } from './env.js'; import { Track } from './track.js'; import { Ball, Particles } from './ball.js'; import { WORLD_DEFS } from './worlds/index.js';
 const lerp = (a, b, t) => a + (b - a) * t, damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
+// 描く細かさの段階。mp=画素数の上限(百万) ms=輪郭のなめらかさ sh=影を描き直す間隔(コマ)。画面の大きさや密度によらず、負荷がそろうように画素数で決める
+export const LOAD = [{ mp: 3.4, ms: 4, sh: 1 }, { mp: 1.8, ms: 2, sh: 2 }, { mp: 1.3, ms: 2, sh: 2 }, { mp: 0.95, ms: 2, sh: 2 }, { mp: 0.7, ms: 2, sh: 2 }, { mp: 0.48, ms: 0, sh: 2 }];
 export class Engine {
-  constructor(canvas, quality = 2) {
+  constructor(canvas, quality = 2, load = [3, 1, 0][quality]) {
+    this.load = load; this.nf = 0;
     this.r = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', alpha: false, stencil: false }); this.r.outputColorSpace = T.LinearSRGBColorSpace; this.r.toneMapping = T.NoToneMapping; this.r.autoClear = false; this.r.shadowMap.type = T.PCFShadowMap; this.r.info.autoReset = false;
     this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(50, 1, 0.1, 400); this.post = new Post(this.r); this.fx = new Particles(); this.scene.add(this.fx.im); this.canvas = canvas; this.time = 0; this.motion = 1; this.cs = { x: 0, y: 0, curve: 0, hill: 0, tilt: 0, zoom: 0, mood: 0 }; this.shake = 0; this.kick = 0; this.sig = { beat: 0, beats: 0, mood: 0 }; this.rip = 0; this.camMode = 'play'; this.w = this.h = 0; this.setQuality(quality);
   }
   setQuality(q) { this.quality = q; this.r.shadowMap.enabled = q > 0; const c = this.course, w = this.world; if (this.ball) { this.scene.remove(this.ball.group); } const sk = this.ball?.skin.id, tr = this.ball?.tr.id; this.ball = new Ball(q); if (sk) this.ball.setSkin(sk); if (tr) this.ball.setTrail(tr); this.scene.add(this.ball.group); if (w) { this.world = null; this.setWorld(w); if (c) this.setCourse(c); } if (this.w) this.resize(this.w, this.h, true); }
-  resize(w, h, force) { w = Math.max(2, Math.round(w)); h = Math.max(2, Math.round(h)); if (w === this.w && h === this.h && !force) return; this.w = w; this.h = h; const cap = [1, 1.5, 2][this.quality], dpr = Math.min(window.devicePixelRatio || 1, cap) * (this.scale || 1); this.r.setPixelRatio(dpr); this.r.setSize(w, h, false); const W = Math.round(w * dpr), H = Math.round(h * dpr); this.post.size(W, H, [0, 2, 4][this.quality]); this.cam.aspect = w / h; this.pxH = H; }
+  // 描画の細かさだけを変える。物は作り直さないので、プレイ中でも一瞬で済む
+  setLoad(n) { n = Math.max(0, Math.min(LOAD.length - 1, n)); if (n === this.load) return; this.load = n; if (this.w) this.resize(this.w, this.h, true); }
+  resize(w, h, force) { w = Math.max(2, Math.round(w)); h = Math.max(2, Math.round(h)); if (w === this.w && h === this.h && !force) return; this.w = w; this.h = h; const K = LOAD[this.load], dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(K.mp * 1e6 / (w * h))); this.r.setPixelRatio(dpr); this.r.setSize(w, h, false); const W = Math.round(w * dpr), H = Math.round(h * dpr); this.post.size(W, H, K.ms, this.load === 0); this.cam.aspect = w / h; this.pxH = H; }
   setWorld(id) {
     const d = WORLD_DEFS[id] || WORLD_DEFS.garden; if (this.world === d.id) return; this.world = d.id; this.def = d; if (this.env) { this.scene.remove(this.env.group); this.env.dispose(); } if (this.track) { this.scene.remove(this.track.g); this.track.dispose(); this.track = null; }
     this.env = new Env(d, this.quality); this.scene.add(this.env.group); this.scene.fog = this.env.fog; this.scene.environment = this.env.envMap(this.r); this.scene.environmentIntensity = d.envI ?? 0.55; const u = this.post.u, p = d.post; u.bloom.value = p.bloom; u.sat.value = p.sat; u.con.value = p.con; u.vig.value = p.vig; this.expo = p.expo; this.ball.tu.col.value.set(d.trail);
@@ -39,6 +44,7 @@ export class Engine {
     const vo = this.camMode === 'menu' && a > 1.15 && !this.noShift ? 0.21 : 0; this.vo = damp(this.vo || 0, vo, 5, dt); if (this.vo > 0.002) cam.setViewOffset(this.w, this.h, -this.vo * this.w, 0, this.w, this.h); else if (cam.view) cam.clearViewOffset(); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     this.ball.update(st.x, st.y, z, dt, st.vis !== false, st.shield ? 0.75 : st.guard ? 0.2 : 0); this.track.update(pos, this.time, { x: st.x, on: st.on && st.vis !== false }, sg, { flat: st.flat }); this.env.update(cam, z, this.time, dt, sg); this.fx.update(dt);
     const u = this.post.u; u.time.value = this.time; u.expo.value = this.expo * (1 + sg.beat * 0.025); u.ca.value = (this.kick * 0.05 + this.shake * 0.05) * mo; const fl = this.kick * 0.22 * (mo < 1 ? 0.4 : 1), ac = this.acc ||= new T.Color(); ac.set(this.def.accent); u.flash.value.setRGB(ac.r * fl, ac.g * fl, ac.b * fl); u.bloom.value = this.def.post.bloom * (1 + sg.beat * 0.22 + this.kick * 0.4); u.grain.value = 0.018; u.dark.value = damp(u.dark.value, (this.dark || 0) * (this.camMode === 'clear' ? 0 : 1), 3, dt); this.hue(c.hue);
-    this.r.info.reset(); this.post.render(this.scene, cam, this.def.post.th);
+    const sm = this.r.shadowMap; sm.autoUpdate = snap || this.nf++ % LOAD[this.load].sh === 0;
+    this.r.info.reset(); this.post.render(this.scene, cam, this.def.post.th); sm.autoUpdate = true; // 縮小画像やカプセルの画面も同じ描画装置を使うので戻しておく
   }
 }

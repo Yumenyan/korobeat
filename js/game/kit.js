@@ -30,8 +30,15 @@ export class Kit {
     const g = mergeGeometries(this.parts), P = g.attributes.position, N = g.attributes.normal, a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3();
     // つぶれた面などで法線が0になった頂点は、陰影の計算が壊れるので面の向きで埋める
     for (let i = 0; i < N.count; i++) { if (Math.hypot(N.getX(i), N.getY(i), N.getZ(i)) > 1e-3) continue; const t = i - i % 3; a.fromBufferAttribute(P, t); b.fromBufferAttribute(P, t + 1).sub(a); c.fromBufferAttribute(P, t + 2).sub(a); b.cross(c); if (b.lengthSq() > 1e-14) b.normalize(); else b.set(0, 1, 0); N.setXYZ(i, b.x, b.y, b.z); }
-    g.computeBoundingSphere(); return g;
+    return weld(g);
   }
+}
+// 同じ頂点をまとめる。形も色も変えずに、GPUが計算する頂点の数だけを減らす
+function weld(g) {
+  const at = ['position', 'normal', 'color', 'aGlow'].map(k => g.attributes[k]), n = at[0].count, W = 10, src = new Int32Array(n * W); for (let i = 0; i < n; i++) { let o = i * W; for (const a of at) for (let k = 0; k < a.itemSize; k++) src[o++] = Math.round(a.array[i * a.itemSize + k] * 8192); }
+  let cap = 1; while (cap < n * 2) cap <<= 1; const tab = new Int32Array(cap).fill(-1), ix = new Uint32Array(n), keep = []; for (let i = 0; i < n; i++) { const o = i * W; let h = 7; for (let k = 0; k < W; k++) h = Math.imul(h ^ src[o + k], 16777619) ^ (h >>> 13); h = (h ^ h >>> 15) & cap - 1; for (;;) { const j = tab[h]; if (j < 0) { tab[h] = keep.length; ix[i] = keep.length; keep.push(i); break; } const p = keep[j] * W; let k = 0; while (k < W && src[p + k] === src[o + k]) k++; if (k === W) { ix[i] = j; break; } h = h + 1 & cap - 1; } }
+  const r = new T.BufferGeometry(), m = keep.length; for (const k in g.attributes) { const a = g.attributes[k], s = a.itemSize, d = new Float32Array(m * s); for (let j = 0; j < m; j++) for (let q = 0; q < s; q++) d[j * s + q] = a.array[keep[j] * s + q]; r.setAttribute(k, new T.BufferAttribute(d, s)); }
+  r.setIndex(new T.BufferAttribute(m < 65536 ? new Uint16Array(ix) : ix, 1)); r.computeBoundingSphere(); return r;
 }
 export const kit = f => { const k = new Kit(); f(k); return k.build(); };
 export function gearShape(R, r, teeth, hole) { // 歯車の輪郭

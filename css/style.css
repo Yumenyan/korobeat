@@ -19,7 +19,7 @@ button,input,select,textarea{font:inherit;color:inherit}button{border:0;backgrou
 .tile svg,.ic{width:1.35em;height:1.35em;flex:none;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:square;stroke-linejoin:miter}
 /* タイトル */
 #title{display:grid;place-items:center;text-align:center;cursor:pointer}
-.logo{display:block;width:min(1060px,90vw);height:auto;margin:auto;filter:drop-shadow(0 16px 16px rgb(0 0 0/.3))}.lb{animation:roll 3.4s cubic-bezier(.5,0,.5,1) infinite}.lt1{animation:lit 1.9s linear infinite}
+.logo{display:block;width:min(1060px,90vw);height:auto;margin:auto}.lb{animation:roll 3.4s cubic-bezier(.5,0,.5,1) infinite}.lt1{animation:lit 1.9s linear infinite}
 @keyframes roll{0%,12%{transform:rotate(-22deg)}50%,62%{transform:rotate(338deg)}100%{transform:rotate(698deg)}}@keyframes lit{to{stroke-dashoffset:-95}}
 .lead{margin-top:.5em;font:900 clamp(20px,3.2vw,36px)/1.3 var(--disp);letter-spacing:.08em;color:var(--sc);text-shadow:var(--dsh)}.start{font-size:clamp(24px,3vw,34px);min-height:84px;padding:0 1.6em .15em;margin-top:clamp(36px,9vh,96px);animation:bob 1.1s ease-in-out infinite alternate}@keyframes bob{to{transform:translateY(-6px)}}
 /* コース選択 */

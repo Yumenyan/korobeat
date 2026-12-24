@@ -3,6 +3,8 @@ import { T, G, bindGlobals } from './patch.js';
 import { NOISE } from './kit.js';
 import { mulberry } from '../core/format.js';
 export const rgb = h => { const c = new T.Color(h); return `vec3(${c.r.toFixed(4)},${c.g.toFixed(4)},${c.b.toFixed(4)})`; };
+// 使った分だけをGPUへ送る
+export const send = (a, n) => { a.clearUpdateRanges(); if (n) { a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; } };
 const lerpC = (o, a, b, t) => o.copy(a).lerp(b, t);
 const _m = new T.Matrix4(), _q = new T.Quaternion(), _e = new T.Euler(), _p = new T.Vector3(), _s = new T.Vector3();
 export class Env {
@@ -13,8 +15,8 @@ export class Env {
     this.hemi = new T.HemisphereLight(C.hemiSky[0], C.hemiGround[0], 1); this.sun = new T.DirectionalLight(C.sun[0], 1); this.sun.castShadow = true;
     const s = this.sun.shadow; s.mapSize.set(...(quality > 1 ? [2048, 2048] : [1024, 1024])); Object.assign(s.camera, { left: -9, right: 9, top: 14, bottom: -12, near: 1, far: 50 }); s.bias = -0.0006; s.normalBias = 0.03; s.radius = 3;
     this.group.add(this.hemi, this.sun, this.sun.target);
-    this.skyMat = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, depthTest: false, fog: false, vertexShader: '#define KB_NOTIME\n#include <common>\nvarying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position,1.); gl_Position = p.xyww; }', fragmentShader: `#include <common>\nvarying vec3 vD; ${NOISE} ${def.sky} void main(){ gl_FragColor = vec4(max(sky(normalize(vD)), 0.), 1.); }` });
-    this.sky = new T.Mesh(new T.SphereGeometry(10, 48, 32), this.skyMat); this.sky.frustumCulled = false; this.sky.renderOrder = -10; this.group.add(this.sky);
+    this.skyMat = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, fog: false, vertexShader: '#define KB_NOTIME\n#include <common>\nvarying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position,1.); gl_Position = p.xyww; }', fragmentShader: `#include <common>\nvarying vec3 vD; ${NOISE} ${def.sky} void main(){ gl_FragColor = vec4(max(sky(normalize(vD)), 0.), 1.); }` });
+    this.sky = new T.Mesh(new T.SphereGeometry(10, 48, 32), this.skyMat); this.sky.frustumCulled = false; this.sky.renderOrder = 10; /* 物で隠れる所の空は計算しない */ this.group.add(this.sky);
     def.build(this); this.group.position.y = -1.6; // 景色より道を高く通し、見下ろす形にする
   }
   // z方向に等間隔で並べ、カメラに合わせて使い回す背景物
@@ -48,7 +50,7 @@ export class Env {
         if (o.skip) continue; if (s.move) s.move(o, t, sig, dist); let g = s.grow ? Math.min(1, (s.range - dist) / s.grow) : 1; g = g * g * (3 - 2 * g); const a = o.s;
         _p.set(o.x, o.y, -i * s.every + o.z + off); _q.setFromEuler(_e.set(o.rx, o.ry, o.rz)); Array.isArray(a) ? _s.set(a[0] * g, a[1] * g, a[2] * g) : _s.setScalar(a * g); s.m.setMatrixAt(c++, _m.compose(_p, _q, _s));
       }
-      s.m.count = c; s.m.instanceMatrix.needsUpdate = true;
+      s.m.count = c; s.m.visible = c > 0; send(s.m.instanceMatrix, c);
     }
     for (const f of this.ticks) f(this, cam, t, dt, sig);
   }
