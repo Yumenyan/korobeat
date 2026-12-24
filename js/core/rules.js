@@ -1,0 +1,100 @@
+// 当たり判定・ジャンプ・自動走行ルート探索。ゲーム本体とエディタと生成器が同じ規則を共有する。
+import { FLOOR, OBJ, LANES, laneX } from './format.js';
+export const BALL_R = 0.32;
+export const EDGE = 0.08;            // タイル端からはみ出してよい幅。球の中心が床から出たら落ちる
+export const X_MAX = 2.75;
+export const jumpRows = (ch, sub) => FLOOR[ch].jump * sub;
+export const jumpY = (ch, u) => FLOOR[ch].h * 4 * u * (1 - u);
+
+export function supported(floorRow, x, edge = EDGE) {
+  if (!floorRow) return true;        // 助走路・ゴール後は常に床がある
+  for (let l = 0; l < LANES; l++) if (floorRow[l] !== '.' && Math.abs(x - laneX(l)) <= 0.5 + edge) return true;
+  return false;
+}
+export function padAt(floorRow, x) {
+  if (!floorRow) return null;
+  let best = null, bd = 0.5 + EDGE;
+  for (let l = 0; l < LANES; l++) { const d = Math.abs(x - laneX(l)); if (FLOOR[floorRow[l]].jump && d <= bd) { bd = d; best = floorRow[l]; } }
+  // 普通の床により深く乗っているなら跳ばない
+  if (best) for (let l = 0; l < LANES; l++) if (floorRow[l] !== '.' && !FLOOR[floorRow[l]].jump && Math.abs(x - laneX(l)) < bd) return null;
+  return best;
+}
+export function hitAt(objRow, x, y, pad = BALL_R * 0.5) {
+  if (!objRow) return -1;
+  for (let l = 0; l < LANES; l++) { const o = OBJ[objRow[l]]; if (o.solid && Math.abs(x - laneX(l)) < o.hw + pad && y < o.hi && y + BALL_R > o.lo) return l; }
+  return -1;
+}
+// 列ごとの「跳んでいる高さ」。空中ジェムの表示位置に使う
+export function airProfile(c) {
+  const a = new Float32Array(c.rows + 1), sub = c.timing.sub;
+  for (let r = 0; r < c.rows; r++) for (const ch of c.floor[r]) if (FLOOR[ch].jump) {
+    const n = jumpRows(ch, sub);
+    for (let k = 1; k < n && r + k <= c.rows; k++) a[r + k] = jumpY(ch, k / n);
+  }
+  return a;
+}
+
+// 動的計画法で最も滑らかに走れるルートを求める。到達不能な列は issues に入る。
+// 状態 = (横位置, 滞空段階)。段階0=接地、各ジャンプ板ごとに 踏切(0歩目)〜len-1歩目 を持つ。
+export function solve(c, { speed = 6.5, gemPull = 0.9 } = {}) {
+  const STEP = 0.2, NX = 27, X0 = -2.6, sub = c.timing.sub, R = c.rows;
+  const kinds = ['j', 'J', 'K'], len = kinds.map(k => jumpRows(k, sub)), off = [];
+  const ays = [0], adv = [0];
+  for (let k = 0; k < 3; k++) {
+    off.push(ays.length);
+    for (let q = 0; q < len[k]; q++) { ays.push(jumpY(kinds[k], q / len[k])); adv.push(q + 1 < len[k] ? ays.length : 0); }
+  }
+  const NA = ays.length, S = NX * NA, xs = Array.from({ length: NX }, (_, i) => X0 + i * STEP);
+  let cost = new Float32Array(S).fill(Infinity), next = new Float32Array(S);
+  const back = Array(R), issues = [];
+  const mv = Math.max(1, Math.min(6, Math.round(speed / c.timing.rowsPerSec(0) / STEP)));
+  for (let i = 0; i < NX; i++) cost[i] = Math.abs(xs[i]) * 0.3;
+  const sup = Array(NX), pad = Array(NX), cen = Array(NX), gem = Array(NX);
+  for (let r = 0; r < R; r++) {
+    next.fill(Infinity); const bk = back[r] = new Int16Array(S).fill(-1);
+    const fr = c.floor[r], or = c.obj[r];
+    for (let i = 0; i < NX; i++) {
+      sup[i] = supported(fr, xs[i], 0.02);
+      const p = sup[i] ? padAt(fr, xs[i]) : null; pad[i] = p ? off[kinds.indexOf(p)] : 0;
+      const f = xs[i] - Math.round(xs[i]); cen[i] = f * f * 0.5;
+      gem[i] = 0; for (let l = 0; l < LANES; l++) if ((or[l] === '*' || or[l] === 'C') && Math.abs(xs[i] - laneX(l)) < 0.45) gem[i] = gemPull;
+    }
+    const solid = or.some(o => OBJ[o].solid);
+    let alive = false;
+    for (let a = 0; a < NA; a++) {
+      const na = adv[a], y = ays[na];
+      for (let i = 0; i < NX; i++) {
+        const c0 = cost[a * NX + i]; if (c0 === Infinity) continue;
+        const j1 = Math.min(NX - 1, i + mv);
+        for (let j = Math.max(0, i - mv); j <= j1; j++) {
+          if (na === 0 && !sup[j]) continue;
+          if (solid && hitAt(or, xs[j], y, BALL_R * 0.5 + 0.08) >= 0) continue;
+          const d = j - i, tight = solid && hitAt(or, xs[j], y, BALL_R * 0.5 + 0.27) >= 0 ? 0.7 : 0, nc = c0 + d * d * 0.05 + cen[j] - gem[j] + tight;
+          const k = (na === 0 ? pad[j] : na) * NX + j;
+          if (nc < next[k]) { next[k] = nc; bk[k] = a * NX + i; alive = true; }
+        }
+      }
+    }
+    if (!alive) {
+      issues.push(r);
+      const any = sup.some(Boolean);
+      for (let i = 0; i < NX; i++) if (!any || (sup[i] && hitAt(or, xs[i], 0) < 0)) next[pad[i] * NX + i] = 50;
+      if (!next.some(v => v < Infinity)) for (let i = 0; i < NX; i++) next[i] = 60;
+    }
+    let mn = Infinity; for (let k = 0; k < S; k++) if (next[k] < mn) mn = next[k];
+    for (let k = 0; k < S; k++) next[k] -= mn;
+    [cost, next] = [next, cost];
+  }
+  const route = new Float32Array(R), routeY = new Float32Array(R);
+  let s = 0, b = Infinity; for (let k = 0; k < S; k++) if (cost[k] < b) { b = cost[k]; s = k; }
+  for (let r = R - 1; r >= 0; r--) {
+    route[r] = xs[s % NX]; routeY[r] = ays[(s / NX) | 0];
+    const p = back[r][s];
+    if (p >= 0) { s = p; continue; }
+    if (r === 0) break;
+    let bi = 0, bd = Infinity; const bk = back[r - 1]; // 途切れた所は直前列の最寄り状態から続ける
+    for (let k = 0; k < S; k++) if (bk[k] >= 0) { const d = Math.abs(xs[k % NX] - route[r]) + (k >= NX ? 0.5 : 0); if (d < bd) { bd = d; bi = k; } }
+    s = bi;
+  }
+  return { route, routeY, issues };
+}

@@ -1,0 +1,16 @@
+// 楽曲ファイルの取り込みと変換
+let w, n = 0; const wait = new Map();
+function call(msg, tr = [], onp) { if (!w) { w = new Worker(new URL('../core/worker.js', import.meta.url), { type: 'module' }); w.onmessage = e => { const { id, p, r, err } = e.data, h = wait.get(id); if (!h) return; if (p !== undefined) return h.onp?.(p); wait.delete(id); err ? h.ng(new Error(err)) : h.ok(r); }; w.onerror = e => { for (const h of wait.values()) h.ng(new Error(e.message || '処理に失敗しました')); wait.clear(); w = null; }; } const id = ++n; return new Promise((ok, ng) => { wait.set(id, { ok, ng, onp }); w.postMessage({ ...msg, id }, tr); }); }
+export async function toMono(buffer) { const SR = 22050, len = Math.ceil(buffer.duration * SR), o = new OfflineAudioContext(1, len, SR), s = o.createBufferSource(); s.buffer = buffer; s.connect(o.destination); s.start(); return (await o.startRendering()).getChannelData(0); }
+export const analyzeBuffer = async (buffer, onp) => { const x = (await toMono(buffer)).slice(); return call({ type: 'analyze', x }, [x.buffer], onp); };
+export async function toMp3(buffer, kbps, onp, decode) {
+  let b = buffer; if (![44100, 48000, 32000].includes(b.sampleRate)) { const o = new OfflineAudioContext(2, Math.ceil(b.duration * 44100), 44100), s = o.createBufferSource(); s.buffer = b; s.connect(o.destination); s.start(); b = await o.startRendering(); }
+  const L = b.getChannelData(0).slice(), R = b.getChannelData(b.numberOfChannels > 1 ? 1 : 0).slice(), bytes = await call({ type: 'mp3', L, R, rate: b.sampleRate, kbps }, [L.buffer, R.buffer], onp); const d = await decode(bytes.buffer); return { bytes: bytes.buffer, buffer: d, shift: measureShift(buffer, d) };
+}
+// 変換で生じた頭のズレを相互相関で測る(秒)
+export function measureShift(a, b) {
+  const sr = b.sampleRate, A = a.getChannelData(0), B = b.getChannelData(0), W = 4096, R = Math.round(sr * 0.09), k = a.sampleRate / sr; let bi = 0, be = 0; for (let i = R; i + W + R < B.length && i < sr * 60; i += sr >> 1) { let e = 0; for (let j = 0; j < W; j += 8) e += A[Math.round((i + j) * k)] ** 2; if (e > be) { be = e; bi = i; } } const ref = new Float32Array(W); for (let j = 0; j < W; j++) ref[j] = A[Math.round((bi + j) * k)] || 0; let best = -Infinity, bl = 0; for (let l = -R; l <= R; l++) { let s = 0; for (let j = 0; j < W; j += 2) s += ref[j] * B[bi + l + j]; if (s > best) { best = s; bl = l; } } return Math.round(bl / sr * 1e5) / 1e5;
+}
+export function peaks(buffer, per = 256) { const a = buffer.getChannelData(0), b = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : a, n = Math.ceil(a.length / per), o = new Float32Array(n); for (let i = 0; i < n; i++) { let m = 0; for (let j = i * per, e = Math.min(a.length, j + per); j < e; j += 2) { const v = Math.max(Math.abs(a[j]), Math.abs(b[j])); if (v > m) m = v; } o[i] = m; } return { o, dt: per / buffer.sampleRate }; }
+// MP3化で先頭に入った無音を除いた写し(解析と波形表示用。再生はaudioShiftで合わせる)
+export function trim(b, sec) { const k = Math.round((sec || 0) * b.sampleRate); if (k <= 0) return b; const o = new AudioBuffer({ numberOfChannels: b.numberOfChannels, length: b.length - k, sampleRate: b.sampleRate }); for (let i = 0; i < b.numberOfChannels; i++) o.copyToChannel(b.getChannelData(i).subarray(k), i); return o; }

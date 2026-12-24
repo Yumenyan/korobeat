@@ -1,0 +1,99 @@
+// タイルと仕掛けの描画。すべて「到達まであと何列か」の関数なので、巻き戻しても編集しても常に曲と一致する。
+import { T, G, bindGlobals } from './patch.js';
+import { kit, propMat, NOISE } from './kit.js';
+import { RoundedBoxGeometry } from '../../vendor/three.min.js';
+import { LANES, laneX, FLOOR, OBJ } from '../core/format.js';
+import { airProfile } from '../core/rules.js';
+import { rgb } from './env.js';
+import { CARRIERS } from './carriers.js';
+const m4 = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), p = new T.Vector3(), s = new T.Vector3(), col = new T.Color();
+const cl = v => v < 0 ? 0 : v > 1 ? 1 : v, ss = v => (v = cl(v), v * v * (3 - 2 * v)), back = v => { v = cl(v) - 1; return 1 + 2.7 * v * v * v + 1.7 * v * v; }, frac = v => v - Math.floor(v);
+const h = (r, l) => frac(Math.sin(r * 12.9898 + l * 78.233) * 43758.5453);
+const KIND = { '#': 0, '+': 1, j: 2, J: 3, K: 4, c: 5, r: 6, m: 7 };
+export const VIEW = 58, BACK = 9;
+
+function tileMaterial(def) {
+  const t = def.tile, m = new T.MeshStandardMaterial({ roughness: t.rough ?? 0.6, metalness: t.metal ?? 0, envMapIntensity: t.env ?? 1, transparent: !!t.alpha, opacity: t.alpha ?? 1 });
+  m.onBeforeCompile = sh => { bindGlobals(sh);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aI; varying vec4 vI; varying vec3 vO, vN2, vWp;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvI = aI; vO = position; vN2 = normal; vWp = (instanceMatrix * vec4(position,1.)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec4 vI; varying vec3 vO, vN2, vWp; uniform vec4 uBall; uniform vec4 uRip[3]; ${NOISE}\n${t.surf}\nfloat gRough; vec3 gEmi;
+      vec3 hueOf(float k){ return k < 2.5 ? ${rgb(def.pads[0])} : k < 3.5 ? ${rgb(def.pads[1])} : ${rgb(def.pads[2])}; }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      { vec2 P = vO.xz; float top = smoothstep(.6,.9,vN2.y), k = floor(vI.x+.5), gl = vI.y; float ed = max(abs(P.x),abs(P.y)); vec3 emi = vec3(0.); vec3 c = diffuseColor.rgb; float ro = roughness; vec3 acc = ${rgb(def.accent)};
+        surf(P, top, vI.z, c, ro, emi);
+        if (k == 1.) { float r = 1.-smoothstep(.30,.42,ed); emi += acc*top*(r*(.08 + gl*1.15) + (1.-smoothstep(.02,.05,abs(ed-.36)))*(.5+gl*.8)); }
+        if (k >= 2. && k <= 4.) { vec3 pc = hueOf(k); float d = length(P); float ring = fract(d*3. - uTime*1.6 - uBeat*.2); float w = smoothstep(.55,.9,ring)*(1.-smoothstep(.40,.48,d)); float ch = abs(abs(P.x)*.9 + P.y - .02); float v = (1.-smoothstep(.04,.08,ch))*step(abs(P.x),.26); c = mix(c, pc*.35, top*.8); emi += pc*top*(w*1.1 + v*2.4 + (1.-smoothstep(.03,.06,abs(d-.42)))*2.) + pc*(1.-top)*.7; emi *= .75 + uBeat*.7 + gl*2.; }
+        if (k == 5.) { vec2 z = P*5.+vI.z*9.; float n = abs(vn(z)-.5)+abs(vn(z*2.1)-.5)*.5; float cr = 1.-smoothstep(.03,.09,n); c *= 1.-top*cr*.7; emi += ${rgb(def.crack ?? def.accent)}*top*cr*(.35+gl*2.); }
+        if (k == 6.) { emi += acc*(1.-top)*.35 + acc*top*(1.-smoothstep(.02,.05,abs(ed-.42)))*.7; }
+        if (k == 7.) { float a = abs(abs(P.x)-.27-abs(P.y)*-.5); emi += ${rgb(def.pads[1])}*top*(1.-smoothstep(.03,.07,a))*step(abs(P.y),.17)*step(.16,abs(P.x))*(1.1+uBeat); }
+        if (k == 8.) { vec3 dc = ${rgb(def.danger)}; float st = smoothstep(.42,.5,abs(fract((P.x+P.y)*3.-uTime*.5)-.5)*2.); emi += dc*top*((1.-smoothstep(.02,.06,abs(ed-.41)))*1.1 + st*.22*(1.-smoothstep(.38,.42,ed)))*(.7+uBeat*.6); }
+        for (int i=0;i<3;i++) { float d = distance(vWp.xz, uRip[i].xy), R = uRip[i].z*9.; emi += acc*uRip[i].w*exp(-uRip[i].z*2.6)*exp(-(d-R)*(d-R)*2.56)*top*1.6; }
+        float bd = distance(vWp.xz, uBall.xz), bh = max(uBall.y, 0.); emi += acc*uBall.w*top*exp(-bd*bd*1.6)*.28/(1.+bh*2.); c *= 1.-top*.62*exp(-bd*bd*(9./(1.+bh*2.)))/(1.+bh*3.);
+        c = mix(c, c*1.25+acc*.05, gl*.3); diffuseColor.rgb = c; gRough = ro; gEmi = emi + acc*vI.w*top; }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(gRough,.03,1.);').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += gEmi;'); };
+  m.customProgramCacheKey = () => 'tile' + def.id; return m;
+}
+
+export class Track {
+  constructor(def, env, course, quality) {
+    this.def = def; this.g = new T.Group(); this.sig = null; this.taken = new Set(); this.quality = quality;
+    const tg = def.tile.geo ? def.tile.geo() : new RoundedBoxGeometry(1, 0.34, 1, 2, 0.05); tg.translate(0, -0.17, 0); this.N = (VIEW + BACK + 34) * LANES;
+    this.tiles = new T.InstancedMesh(tg, tileMaterial(def), this.N); this.aI = new T.InstancedBufferAttribute(new Float32Array(this.N * 4), 4).setUsage(T.DynamicDrawUsage); tg.setAttribute('aI', this.aI); this.tiles.instanceColor = new T.InstancedBufferAttribute(new Float32Array(this.N * 3), 3); this.tiles.receiveShadow = true; this.tiles.castShadow = quality > 0; this._add(this.tiles);
+    this.ca = new T.Color(def.tile.a); this.cb = new T.Color(def.tile.b); this.cc = [def.tile.a2 ?? def.tile.a, def.tile.b2 ?? def.tile.b].map(c => new T.Color(c));
+    const sk = def.skins(), mat = def.propMat ? def.propMat() : propMat({ rough: 0.55, glow: 2.4 }); this.mat = mat; this.im = {};
+    sk.base ??= kit(k => k.cyl(0.34, 0.4, 0.05, 20, { c: def.accent, g: 0.5, p: [0, 0.025, 0] })); sk.halo ??= kit(k => k.tor(0.4, 0.022, 6, 36, { c: '#ffffff', g: 1, r: [Math.PI / 2, 0, 0] })); sk.goal ??= kit(k => k.tor(6.6, 0.26, 10, 72, { c: def.accent, g: 1.1 }).tor(7.2, 0.08, 6, 72, { c: '#ffffff', g: 1 })); sk.Q ??= (CARRIERS[def.id] || CARRIERS.garden)();
+    // 門は、くぐり口の上端がカメラの目線より上に来る大きさまで広げる。目線より上にある物は、先の床に決して重ならない
+    { const a = sk.G.attributes.position; let lo = 99; for (let i = 0; i < a.count; i++) if (Math.abs(a.getX(i)) < 2.2 && a.getY(i) > 1.2) lo = Math.min(lo, a.getY(i)); this.gs = Math.max(1, 6.3 / lo); sk.G.scale(this.gs, this.gs, this.gs); }
+    for (const k in sk) { const max = { G: 24, goal: 2, C: 4, P: 300, H: 260, R: 260, base: 400 }[k] ?? 170, im = new T.InstancedMesh(sk[k], mat, max); im.castShadow = quality > 0 && !['halo', 'base', 'gem'].includes(k); im.receiveShadow = quality > 1; im.instanceColor = new T.InstancedBufferAttribute(new Float32Array(max * 3).fill(1), 3); im.instanceMatrix.setUsage(T.DynamicDrawUsage); this.im[k] = im; this._add(im); }
+    if (course) this.setCourse(course);
+  }
+  _add(m) { m.frustumCulled = false; this.g.add(m); }
+  setCourse(c) { this.c = c; this.L = c.tileLen; this.air = airProfile(c); this.taken.clear(); }
+  put(k, x, y, z, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0, b = 1) { const im = this.im[k], i = im.count; if (i >= im.instanceMatrix.count) return; m4.compose(p.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), s.set(sx, sy, sz)); im.setMatrixAt(i, m4); im.instanceColor.setXYZ(i, b, b, b); im.count++; }
+  // pos: 現在の列(実数)  ball:{x,y,grounded}  sig:{beat,...}
+  update(pos, t, ball, sig, opts = {}) {
+    const c = this.c, L = this.L, d = this.def, sub = c.timing.sub, view = Math.min(96, Math.round(VIEW / Math.sqrt(L))), r0 = Math.floor(pos) - Math.ceil(BACK / L), r1 = Math.floor(pos) + view; for (const k in this.im) this.im[k].count = 0; let n = 0; const flat = opts.flat, U = 1 / Math.max(L, 0.001);
+    for (let r = r0; r <= r1 && n < this.N - 5; r++) {
+      const da = r - pos, z = -r * L, inR = r >= 0 && r < c.rows, run = r < 0 ? (r > -26) : r < c.rows + 40; if (!inR && !run) continue; const fr = inR ? c.floor[r] : null, or = inR ? c.obj[r] : null;
+      const lowR = inR ? c.env.low[r] || 0 : 0, near = Math.exp(-Math.abs(da) * 0.5);
+      for (let l = 0; l < LANES; l++) {
+        const ch = fr ? fr[l] : r < 0 ? (l > 0 && l < 4 ? '#' : '.') : '#'; const X = laneX(l), sd = h(r, l);
+        if (ch !== '.') {
+          let x = X, y = 0, rx = 0, ry = 0, rz = 0, sc = 1, em = 0; const w0 = view - da - sd * 7, tin = flat ? 1 : cl(w0 / 13);
+          if (tin <= 0) continue; if (tin < 1) { const o = d.tileIn(tin, sd, l); y += o.y || 0; x += o.x || 0; rx += o.rx || 0; ry += o.ry || 0; rz += o.rz || 0; sc = o.s ?? 1; }
+          if (ch === 'r' && !flat) { const u = back((sub * 1.6 - da) / (sub * 0.6)); y -= 1.9 * (1 - u); em += da < sub * 1.6 && da > 0 ? 0.5 : 0; }
+          if (ch === 'm' && !flat && da > sub) { const b = da / sub, k0 = Math.floor(b), f = b - k0, dir = sd > 0.5 ? 1 : -1, o = k => k <= 0 ? 0 : (k & 1 ? dir : -dir) * 0.8; const j = Math.floor(r / sub); x += o(k0) + (o(k0 - 1) - o(k0)) * ss(1 - f / 0.3) * 1; void j; }
+          const under = ball && ball.on && Math.abs(da) < 0.6 + 0.1 && Math.abs(ball.x - x) < 0.62; if (under) y -= 0.05; else if (ball && da < 0 && da > -3 && !flat) y -= 0.05 * Math.exp(da * 2) * (Math.abs(ball.x - x) < 0.7 ? 1 : 0);
+          if (!flat && da < 0) { if (ch === 'c') { const u = Math.max(0, -da / sub - 0.15); y -= u * u * 9; rx += u * (sd - 0.5) * 5; rz += u * (sd - 0.4) * 4; } else if (da < -3 / L) { const u = cl((-da - 3 / L - sd * 2) * L / 7), o = d.tileOut(u, sd, l); y += o.y || 0; x += o.x || 0; rx += o.rx || 0; rz += o.rz || 0; sc *= o.s ?? 1; } } else if (ch === 'c' && da < sub * 0.6 && !flat) { x += Math.sin(t * 60 + sd * 9) * 0.012; }
+          const beatWave = Math.max(0, 1 - Math.abs(frac(-da / sub) * 1) * 2.2) * 0; const gl = cl((ch === '+' ? sig.beat * 0.55 * (r % sub === 0 ? 1 : 0.35) + near * (da < 0.4 ? 1.1 : 0.15) : near * (da < 0.4 ? 0.7 : 0)) + beatWave);
+          m4.compose(p.set(x, y, z), q.setFromEuler(e.set(rx, ry, rz)), s.set(0.955 * sc, sc, (L - 0.045) * sc)); this.tiles.setMatrixAt(n, m4); const bar = (r + l) & 1, k = c.bars && 0; void k;
+          col.copy(bar ? this.ca : this.cb).lerp(this.cc[bar ? 0 : 1], sig.mood); this.tiles.instanceColor.setXYZ(n, col.r, col.g, col.b); this.aI.setXYZW(n, or && (ch === '#' || ch === '+') && OBJ[or[l]]?.solid ? 8 : KIND[ch] ?? 0, gl, sd, em); n++;
+          if ((ch === 'j' || ch === 'J' || ch === 'K') && tin > 0.9 && da > -1) { const hh = FLOOR[ch].jump; for (let a = 0; a < (hh > 2 ? 3 : hh); a++) { const u = frac(t * 1.2 + a / 3); this.put('halo', x, 0.1 + u * (0.7 + hh * 0.25), z, 1 - u * 0.5, 1, 1 - u * 0.5, 0, 0, 0, (1 - u) * 0.9); } }
+        }
+        const o = or ? or[l] : '.'; if (o === '.' || o === undefined) continue; // 通り過ぎた物はカメラの前を塞がないように引っ込める
+        const past = flat || o === 'G' || o === 'C' ? 1 : 1 - ss((-da * L - 1.3) / 1.6), g = flat ? 1 : back((view - 7 - da - sd * 4) / 9) * past; if (g <= 0.01) continue; const b = 1 + sig.beat * 0.25, fall = 0;
+        const sz = Math.min(1.15, Math.max(0.8, L));
+        switch (o) {
+          case 'P': this.put('P', X, 0, z, 1, g * (1 + sig.beat * 0.04), sz, 0, d.turn ? sd * 6.28 : 0, 0, b); break;
+          case 'R': { const u = flat ? 1 : back((sub * 2.35 - da) / (sub * 0.4)) * past; this.put('base', X, 0, z, g, g, g, 0, 0, 0, da > 0 && da < sub * 4 ? 1 + 1.5 * (0.5 + 0.5 * Math.cos(da / sub * 6.283)) : 0.6); if (u > 0.02) this.put('R', X, 0, z, 0.6 + 0.4 * u, u, 0.6 + 0.4 * u, 0, sd * 6.28, 0, b); break; }
+          case 'D': { const side = l < 2 ? -1 : l > 2 ? 1 : sd > 0.5 ? 1 : -1, u = flat ? 1 : ss((sub * 2.6 - da) / (sub * 0.6)); this.put('D', X + side * (1 - u) * (3.2 + Math.abs(X)), (1 - u) * 0.0, z, g, g, sz, 0, 0, flat ? 0 : -side * Math.sin(u * Math.PI) * 0.18, b); break; }
+          case 'H': case 'h': { const v = flat ? (o === 'H' ? 1 : 0.6) : frac(-da / sub + (o === 'h' ? 0.55 : 0)); let y = v < 0.12 ? 0 : v < 0.62 ? 3.1 * ss((v - 0.12) / 0.5) : v < 0.84 ? 3.1 : 3.1 * (1 - Math.pow((v - 0.84) / 0.16, 2.6)); if (flat && o === 'h') y = 2.6; this.put('H', X, y + (1 - g) * 5, z, 1, 1, sz, 0, 0, 0, v < 0.1 ? 1.6 : 1); if (y > 0.4) this.put('base', X, 0.01, z, 1.05, 1, 1.05, 0, 0, 0, o === 'H' ? 0.5 + (1 - y / 3.1) : 0.35); break; }
+          case 'S': { const sg = X > 0 ? 1 : X < 0 ? -1 : (sd > 0.5 ? 1 : -1), A = 1.5, len = 6.4, th = Math.asin(A / len) * (flat ? 1 : Math.cos(Math.PI * da / sub)) * sg; this.put('S', X - sg * A, 0.42 + len + (1 - g) * 6, z, 1, 1, 1, 0, 0, th, b); break; }
+          case 'O': { // 手前へ転がってくる。まだ床の現れていない遠くでは出さず、床の切れ目は世界ごとの乗り物が下から支えて渡す
+            const off = flat ? 0 : Math.max(-4, da) * 0.8, at = r + off, k = flat ? 1 : back((view - 15 - da - off) / 6) * past; if (k <= 0.01) break; const gap = i => i >= 0 && i < c.rows && c.floor[i][l] === '.' ? 1 : 0, i0 = Math.floor(at), w = flat ? 0 : ss((gap(i0) + (gap(i0 + 1) - gap(i0)) * (at - i0)) * 1.7), y = w * 0.05 * Math.sin(t * 5 + sd * 9);
+            this.put('O', X, 0.42 + y, z - off * L, k, k, k, (pos - r) * L * 2.3, 0, 0, b); if (w > 0.02) this.put('Q', X, y - (1 - w) * 0.5, z - off * L, k * (0.4 + 0.6 * w), k * w, k * (0.4 + 0.6 * w), 0, 0, 0, 1.15 + sig.beat * 0.4); break; }
+          case 'B': this.put('B', X, 0, z, 1, g, 1, 0, 0, 0, b); break;
+          case 'T': { const u = flat ? 1 : back((sub * 4.15 - da - 0) / (sub * 0.42)) * (1 - ss((-da * L - 2.5) / 3)), w = flat ? 0.7 : 2.3, X2 = flat ? 3.1 : 4.7; for (const s of [-1, 1]) { this.put('base', s * X2, 0, z, w * 1.25, 1, w * 1.25, 0, 0, 0, da > sub * 3.7 ? 1.5 + Math.sin(t * 30) * 0.6 : 0.8 + sig.beat); if (u > 0.02) this.put('P', s * X2, 0, z, w, u * w * (1.15 + 0.35 * h(r, s + 9)) * (1 + sig.beat * 0.05), w, 0, d.turn ? h(r, s) * 6.28 : 0, flat ? 0 : -s * 0.05, b + (da > sub * 3.4 && da < sub * 4 ? 1 : 0)); } break; }
+          case 'W': { const v = flat ? 0 : frac(-da / sub), y = v < 0.1 ? 0 : v < 0.6 ? 4.6 * ss((v - 0.1) / 0.5) : v < 0.84 ? 4.6 : 4.6 * (1 - Math.pow((v - 0.84) / 0.16, 2.6)), w = flat ? 0.7 : 2, k = flat ? 1 : 1 - ss((-da * L - 4) / 3), X2 = flat ? 3.1 : 4.8; for (const s of [-1, 1]) { this.put('base', s * X2, 0.02, z, w * 1.5, 1, w * 1.5, 0, 0, 0, v < 0.2 ? 2.4 : 0.6); this.put('H', s * X2, y + (1 - g * k) * 14, z, w, w, w, 0, 0, 0, v < 0.12 ? 1.8 : 1); } break; }
+          case 'G': this.put('G', 0, 0, z, flat ? 1 / this.gs : 1, flat ? 1 / this.gs : g, flat ? 1 / this.gs : 1, 0, 0, 0, da < 0 ? 1 + 3 * Math.exp(da * 0.5) : 0.8 + sig.beat * 0.5); break;
+          case '*': if (!this.taken.has(r * 5 + l)) { const a = this.air[r]; this.put('gem', X, 0.48 + a + Math.sin(t * 3 + r) * 0.05, z, g * (0.95 + sig.beat * 0.12), undefined, undefined, 0, t * 2.2 + r, 0, 1 + sig.beat * 0.4); } break;
+          case 'C': { const got = this.taken.has(r * 5 + l), u = got ? Math.min(1, Math.max(0, pos - r) / sub) : 0; if (u < 1) this.put('C', X, 0.75 + this.air[r] + u * 3 + Math.sin(t * 2) * 0.07, z, g * (1 - u), undefined, undefined, 0, t * 1.5 + u * 12, 0, 1.2 + sig.beat * 0.6 + u * 3); break; }
+        }
+      }
+    }
+    const gz = -(c.rows + 6) * L; if (c.rows + 6 - pos < view) { this.put('goal', 0, 2.8, gz, 1, 1, 1, 0, 0, t * 0.4, 1.2 + sig.beat); this.put('goal', 0, 2.8, gz - 0.5, 0.86, 0.86, 1, 0, 0, -t * 0.6, 0.7); }
+    this.tiles.count = n; this.tiles.instanceMatrix.needsUpdate = true; this.tiles.instanceColor.needsUpdate = true; this.aI.needsUpdate = true;
+    for (const k in this.im) { const i = this.im[k]; i.visible = i.count > 0; if (i.count) { i.instanceMatrix.needsUpdate = true; i.instanceColor.needsUpdate = true; } }
+  }
+  dispose() { this.g.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.(); o.dispose?.(); }); }
+}
