@@ -33,7 +33,7 @@ const S = [
   { id: 'wind-princess', f: '風神姫ノ伝説', bpm: 147, w: 'paper', hue: 8, aim: [5, 12, 19, 28], desc: '袖をひとふり、谷に嵐が立つ。' },
   { id: 'null-architect', f: 'NULL_ARCHITECT', bpm: 118, off: -0.036, w: 'clock', hue: 0, aim: [6, 13, 20, 29], desc: '設計図は空白。それでも歯車は回る。' },
   { id: 'sottospazio', f: 'Sottospazio', bpm: 169, w: 'orbit', hue: 15, aim: [6, 13, 20, 29], desc: '空間の裏側では、右も左も当てにならない。' },
-  { id: 'darkness-breaker', f: 'DARKNESS BREAKER', bpm: 160, w: 'forge', hue: 230, aim: [6, 14, 21, 30], desc: '闇を砕く。立ち止まれば、砕かれる。' },
+  { id: 'darkness-breaker', f: 'DARKNESS BREAKER', bpm: 160, w: 'forge', hue: 172, aim: [6, 14, 21, 30], desc: '闇を砕く。立ち止まれば、砕かれる。' },
 ];
 const dir = process.argv[2], only = process.argv.slice(3), T = join(tmpdir(), 'korobeat-orig'), ff = a => execFileSync('ffmpeg', ['-v', 'error', '-y', ...a], { maxBuffer: 1 << 28 });
 S.forEach((s, i) => {
