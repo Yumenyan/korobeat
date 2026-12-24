@@ -5,12 +5,12 @@
 //  study : 初見で読めない床・壁の数。見て分からない所がいくつあり、どれだけ詰まっているか
 //  sight : 視認難。仕掛けの混み具合、見えない着地、だます脇道
 //  long  : 集中を切らせない時間
-import { laneX } from './format.js'; import { hitAt, supported, BALL_R } from './rules.js'; import { strain } from './strain.js'; import { burden } from './master.js';
+import { laneX } from './format.js'; import { hitAt, supported, fold, ringMiss, BALL_R } from './rules.js'; import { strain } from './strain.js'; import { burden } from './master.js';
 const phi = z => { const t = 1 / (1 + 0.2316419 * z), d = 0.3989423 * Math.exp(-z * z / 2); return d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274)))); };
 // F=列ごとの仕掛けの重さ(MASTERだけ)。反転や暗闇の中では、同じ猶予でも何割か短く感じるものとして測る
 export function measure(c, F = null) {
-  const S = strain(c), R = c.rows, rps = c.timing.rowsPerSec(0), rt = c.route, ry = c.routeY, N = c.floor[0].length, ms = 1000 / rps;
-  const ok = (r, x) => Math.abs(x) <= N / 2 + 0.25 && (ry[r] > 0 || supported(c.floor[r], x)) && hitAt(c.obj[r], x, ry[r], BALL_R * 0.5) < 0, at = q => { q = Math.max(0, Math.min(R - 1, q)); const i = Math.floor(q), f = q - i; return rt[i] + ((rt[i + 1] ?? rt[i]) - rt[i]) * f; };
+  const S = strain(c); c = fold(c); const R = c.rows, rps = c.timing.rowsPerSec(0), rt = c.route, ry = c.routeY, N = c.floor[0].length, ms = 1000 / rps;
+  const ok = (r, x) => Math.abs(x) <= N / 2 + 0.25 && (ry[r] > 0 || supported(c.floor[r], x)) && hitAt(c.obj[r], x, ry[r], BALL_R * 0.5) < 0 && !ringMiss(c.obj[r], x), at = q => { q = Math.max(0, Math.min(R - 1, q)); const i = Math.floor(q), f = q - i; return rt[i] + ((rt[i + 1] ?? rt[i]) - rt[i]) * f; };
   // 各列で、早すぎ・遅すぎに何ミリ秒まで耐えられるか
   const tol = [], maxD = 0.3 * rps, st = Math.max(0.1, 0.008 * rps); let moves = [], lastX = rt[0];
   for (let r = 1; r < R - 1; r++) { let a = 0, b = 0; while (a < maxD && ok(r, at(r + a + st))) a += st; while (b < maxD && ok(r, at(r - b - st))) b += st; tol[r] = Math.min(a, b) * ms; } let min = 999; for (let r = 2; r < R - 2; r++) min = Math.min(min, tol[r]); const raw = F && tol.slice(); if (F) for (let r = 1; r < R - 1; r++) tol[r] /= F[r];
@@ -27,7 +27,7 @@ export function measure(c, F = null) {
 const WT = { exact: [0.5888, 3.386], move: [0.2905, 3.053], fine: [0.1398, 4.005], study: [0.1137, 1.117], sight: [0.324, 1.217], long: [0.0354, 1.421] };
 const MAP = [[-3.2, 6], [-1.863, 11], [-0.963, 14], [-0.742, 15], [-0.406, 17.875], [-0.135, 19.5], [0.368, 22], [0.701, 24], [1.018, 27], [1.16, 29.5], [1.3, 29.7], [3.3, 34]];
 export function gradeOf(c) { const m = measure(c); let z = 0; for (const k in WT) z += (m[k] - WT[k][1]) * WT[k][0]; let i = 0; while (i < MAP.length - 2 && z > MAP[i + 1][0]) i++; const [a, u] = MAP[i], [b, v] = MAP[i + 1]; return { level: Math.max(1, u + (z - a) / (b - a) * (v - u)), z, ...m }; }
-// MASTERの体感レベル。EXPERTと同じ物差し(z)を、上へまっすぐ延ばす。EXPERTで一番難しい譜面が z=2.0 なので、その少し上を31とする。
+// MASTERの体感レベル。EXPERTと同じ物差し(z)を、上へまっすぐ延ばす。EXPERTで一番難しい譜面が z=2.16 なので、そのはっきり上を31とする。
 // この辺りでは猶予が1割縮むだけで通しの成功率が何分の1にもなるので、1レベルの幅は EXPERT までより細かい
-export const M_AT = 2.15, M_STEP = 0.19;
+export const M_AT = 2.4, M_STEP = 0.19;
 export function gradeMaster(c) { const m = measure(c, burden(c)); let z = 0; for (const k in WT) z += (m[k] - WT[k][1]) * WT[k][0]; z += m.mind * 1.6 + (m.exact - 4) * 0.35; /* 猶予の短さは、EXPERTまでより重く見る */ return { level: 31 + (z - M_AT) / M_STEP, z, ...m }; }

@@ -1,5 +1,5 @@
 // 当たり判定・ジャンプ・自動走行ルート探索。ゲーム本体とエディタと生成器が同じ規則を共有する。
-import { FLOOR, OBJ, LANES, laneX } from './format.js';
+import { FLOOR, OBJ, LANES, laneX, zone } from './format.js';
 export const BALL_R = 0.32;
 export const EDGE = 0.08;            // タイル端からはみ出してよい幅。球の中心が床から出たら落ちる
 export const xMax = (n = LANES) => n / 2 + 0.25, X_MAX = xMax(); // 横に動ける限界(床の端の少し外)
@@ -27,6 +27,14 @@ export function hitAt(objRow, x, y, pad = BALL_R * 0.5) {
   for (let l = 0; l < N; l++) { const o = OBJ[objRow[l]]; if (o.solid && Math.abs(x - laneX(l, N)) < o.hw + pad && y < o.hi && y + BALL_R > o.lo) return l; }
   return -1;
 }
+// 命の輪を外したか
+export function ringMiss(objRow, x) { if (!objRow) return false; let has = false; const N = objRow.length; for (let l = 0; l < N; l++) if (objRow[l] === 'Y') { if (Math.abs(x - laneX(l, N)) <= 0.5) return false; has = true; } return has; }
+// 双子ボールの区間では、左右を重ねた盤面で考える。重ねた盤面を通れる=2個とも通れる。区間がなければ元の盤面をそのまま返す
+export function fold(c) {
+  const t = zone(c, 'twin', c.timing.sub); if (!t) return c; const N = c.floor[0].length, floor = c.floor.slice(), obj = c.obj.slice();
+  for (let r = 0; r < c.rows; r++) if (t[r]) { const f = c.floor[r], o = c.obj[r], gap = q => q === '.' || q === 'v'; floor[r] = f.map((q, l) => { const w = f[N - 1 - l]; return gap(q) ? q : gap(w) ? '.' : FLOOR[q].jump ? q : FLOOR[w].jump ? w : q; }); obj[r] = o.map((q, l) => !OBJ[q].solid && OBJ[o[N - 1 - l]].solid ? o[N - 1 - l] : q); }
+  return { ...c, floor, obj };
+}
 // 列ごとの「跳んでいる高さ」。空中ジェムの表示位置に使う
 export function airProfile(c) {
   const a = new Float32Array(c.rows + 1), sub = c.timing.sub;
@@ -46,6 +54,7 @@ export function airWalls(c, air = airProfile(c)) {
   const w = new Uint8Array(c.rows + 1); for (let r = 0; r < c.rows; r++) { if (!(air[r] > 0)) continue; let e = r, k = 0; while (e < c.rows && air[e] > 0) { if (c.obj[e].some(o => o === 'A' || o === 'L')) { w[e] = 2; k = 1; } e++; } if (k) for (let q = r; q < e; q++) w[q] ||= 1; r = e; } return w;
 }
 export function solve(c, { speed, gemPull = 0.9 } = {}) {
+  c = fold(c);
   const N = c.floor[0].length, STEP = 0.2, X0 = -Math.round((N / 2 + 0.1) / 0.2) * 0.2, NX = Math.round(-X0 / STEP) * 2 + 1, sub = c.timing.sub, R = c.rows;
   const walls = airWalls(c), WX = WALL_X(N), EX = (N - 1) / 2, kinds = ['j', 'J', 'K'], len = kinds.map(k => jumpRows(k, sub)), off = [];
   const ays = [0], adv = [0];
@@ -68,7 +77,7 @@ export function solve(c, { speed, gemPull = 0.9 } = {}) {
       const f = xs[i] - Math.round(xs[i] - laneX(0, N)) - laneX(0, N); cen[i] = f * f * 0.5 + (fr[Math.round(xs[i] - laneX(0, N))] === 'b' ? 3 : 0); /* 盲目タイルは、避けられるなら避ける */
       gem[i] = 0; for (let l = 0; l < N; l++) if ((or[l] === '*' || or[l] === 'C') && Math.abs(xs[i] - laneX(l, N)) < 0.45) gem[i] = gemPull;
     }
-    const solid = or.some(o => OBJ[o].solid), out = solid && (or[0] !== '.' || or[N - 1] !== '.');
+    const ring = or.includes('Y'), solid = or.some(o => OBJ[o].solid), out = solid && (or[0] !== '.' || or[N - 1] !== '.');
     let alive = false;
     for (let a = 0; a < NA; a++) {
       const na = adv[a], y = ays[na];
@@ -77,7 +86,7 @@ export function solve(c, { speed, gemPull = 0.9 } = {}) {
         const j1 = Math.min(NX - 1, i + mv);
         for (let j = Math.max(0, i - mv); j <= j1; j++) {
           if (na === 0 && !sup[j]) continue;
-          if (solid && hitAt(or, xs[j], y, BALL_R * 0.5 + 0.08) >= 0) continue;
+          if (solid && hitAt(or, xs[j], y, BALL_R * 0.5 + 0.08) >= 0) continue; if (ring && ringMiss(or, xs[j])) continue;
           if (y > 0 && walls[r] && Math.abs(xs[j]) > WX) continue; if (out && Math.abs(xs[j]) > EX && hitAt(or, Math.sign(xs[j]) * EX, y, 0) >= 0) continue; // 端の外側は抜けられない
           const d = j - i, tight = solid && hitAt(or, xs[j], y, BALL_R * 0.5 + 0.27) >= 0 ? 0.7 : 0, nc = c0 + d * d * 0.05 + cen[j] - gem[j] + tight;
           const k = (na === 0 ? pad[j] : na) * NX + j;

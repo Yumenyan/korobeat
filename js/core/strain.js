@@ -6,13 +6,13 @@
 //  不意打ち: 道のすぐ脇で、飛び出す・滑り込む・揺れる・転がる物と、動く床・現れる床。見えてから届くまでが短いほど重い
 //  仕掛けの多さ: 道の脇でなくても、見えている仕掛けの数と種類が多いほど、どれが当たるのかを見分ける手間が増える
 //  見づらさ: 起伏や曲がりで先が隠れる、跳んだ先が見えないまま着地がずれる、行き止まりの脇道にだまされる
-import { FLOOR, LANES, laneX, OBJ } from './format.js'; import { hitAt, solve, supported, BALL_R } from './rules.js';
+import { FLOOR, LANES, laneX, OBJ } from './format.js'; import { hitAt, solve, supported, fold, ringMiss, BALL_R } from './rules.js';
 const SUDDEN = { L: 0.5, l: 0.75, E: 1.15, F: 1, Z: 1.5, z: 0.7, R: 1, D: 1.15, S: 1.35, O: 0.95, H: 0.75, m: 0.9, r: 0.85, c: 0.3, n: 1.25, v: 1.1 }, CROWD = { L: 0.35, l: 0.4, E: 1.05, F: 0.9, Z: 0.3, z: 0.5, A: 0.35, n: 0.4, v: 0.4, R: 1, D: 1.1, S: 1.25, O: 1, H: 0.85, P: 0.4, B: 0.3, c: 0.15, m: 0.25, r: 0.3 }, clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const AGILE = { move: 0.8, half: 1, idle: 0.22 }; // move=動き1マス毎秒の重さ idle=まったく動かなくてよい時に残す、仕掛けの重さの割合
 export function strain(c) {
   if (!c.route || c.route.length !== c.rows) { const s = solve(c); c.route = s.route; c.routeY = s.routeY; }
-  const N = c.floor[0].length, R = c.rows, rps = c.timing.rowsPerSec(0), sub = c.timing.sub, rt = c.route, ry = c.routeY, lo = new Float32Array(R), hi = new Float32Array(R), out = { push: new Float32Array(R), slim: new Float32Array(R), jolt: new Float32Array(R), blind: new Float32Array(R), load: new Float32Array(R), move: new Float32Array(R), sum: new Float32Array(R) }, G = 0.1;
-  const ok = (r, x) => Math.abs(x) <= N / 2 + 0.1 && (ry[r] > 0 || supported(c.floor[r], x, 0.08)) && hitAt(c.obj[r], x, ry[r], BALL_R * 0.5) < 0;
+  c = fold(c); const N = c.floor[0].length, R = c.rows, rps = c.timing.rowsPerSec(0), sub = c.timing.sub, rt = c.route, ry = c.routeY, lo = new Float32Array(R), hi = new Float32Array(R), out = { push: new Float32Array(R), slim: new Float32Array(R), jolt: new Float32Array(R), blind: new Float32Array(R), load: new Float32Array(R), move: new Float32Array(R), sum: new Float32Array(R) }, G = 0.1;
+  const ok = (r, x) => Math.abs(x) <= N / 2 + 0.1 && (ry[r] > 0 || supported(c.floor[r], x, 0.08)) && hitAt(c.obj[r], x, ry[r], BALL_R * 0.5) < 0 && !ringMiss(c.obj[r], x);
   for (let r = 0; r < R; r++) { let a = rt[r], b = rt[r]; while (ok(r, a - G)) a -= G; while (ok(r, b + G)) b += G; lo[r] = a; hi[r] = b; }
   // 前後の列に物があれば、その列だけ広くても実際には動けない
   { const n = Math.max(1, Math.round(rps * 0.09)), a = lo.slice(), b = hi.slice(); for (let r = 0; r < R; r++) for (let q = Math.max(0, r - n); q <= Math.min(R - 1, r + n); q++) if ((ry[q] > 0) === (ry[r] > 0)) { lo[r] = Math.min(rt[r], Math.max(lo[r], a[q])); hi[r] = Math.max(rt[r], Math.min(hi[r], b[q])); } }

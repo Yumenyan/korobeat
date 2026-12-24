@@ -8,6 +8,8 @@ export class AudioSys {
   }
   async unlock() { const c = this.ctx(); if (c.state !== 'running') { try { await c.resume(); } catch { } } return c.state === 'running'; }
   setVol(m, s) { this.musicVol = m; this.sfxVol = s; if (this.c) { this.mg.gain.setTargetAtTime(m, this.c.currentTime, 0.02); this.sg.gain.setTargetAtTime(s, this.c.currentTime, 0.02); } }
+  // 曲だけを消す(無音の区間)。効果音は鳴る
+  mute(v) { if (this.c) this.mg.gain.setTargetAtTime(v ? 0 : this.musicVol, this.c.currentTime, v ? 0.03 : 0.012); }
   decode(buf) { return this.ctx().decodeAudioData(buf.slice(0)); }
   // --- 音楽 --- songTime = 曲ファイル上の秒。負の時刻から始めて無音の助走を作れる
   play(buffer, from, { rate = 1, gain = 1, fadeIn = 0.02, shift = 0 } = {}) {

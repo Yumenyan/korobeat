@@ -37,6 +37,7 @@ export const OBJ = {
   'Z': { name: '隠れ壁', hint: '直前まで見えない壁。床にかすかな印だけがある。場所を覚えて避ける', hw: 0.4, lo: 0, hi: 1.7, solid: 1, hide: 1 },
   'z': { name: '見せかけの壁', hint: '壁に見えるが、直前に消えて通れる。かすかに揺れている', fake: 1 },
   'B': { name: '低い柵', hint: 'ジャンプで飛び越える', hw: 0.5, lo: 0, hi: 0.5, solid: 1 },
+  'Y': { name: '命の輪', hint: '必ずくぐる輪。同じ列にいくつか置けば、どれか1つでよい。外すとそこで割れる', master: 1 },
   'G': { name: 'ゲート', hint: 'くぐると光る門。中央レーンに置く。当たらない' },
   'T': { name: '大柱', hint: '両脇から巨大な柱が拍に合わせて突き上がる。列ならどこに置いても同じ。当たらない' },
   'W': { name: '大槌', hint: '両脇で巨大なプレスが叩きつける。列ならどこに置いても同じ。当たらない' },
@@ -52,7 +53,23 @@ export const EVENTS = {
   flip: { name: '反転（天井）', min: 0, max: 1, def: 1, master: 1 },   // 1の間、上下がひっくり返り、ボールは天井を走る
   swap: { name: '反転（逆操作）', min: 0, max: 1, def: 1, master: 1 }, // 1の間、動かした向きと逆へボールが進む
   fade: { name: '透明化', min: 0, max: 1, def: 1, master: 1 }, // 1の間、ボールが見えなくなる
+  twin: { name: '双子ボール', min: 0, max: 1, def: 1, master: 1 }, // 左右対称に動くもう1個が現れる。始まって1拍後からは、どちらが当たっても落ちても終わり
+  slip: { name: '氷すべり', min: 0, max: 1, def: 1, master: 1 },   // 動きだしが遅れ、行き過ぎる
+  wind: { name: '横風', min: 0, max: 1, def: 1, master: 1 },       // 2拍ごとに向きの変わる風に流される
+  lag: { name: '時間差操作', min: 0, max: 1, def: 1, master: 1 },   // 動かした分が、少し遅れて効く
+  slide: { name: 'ずれる道', min: 0, max: 1, def: 1, master: 1 },   // 先の道が左右にずれて見え、手前で正しい位置へ滑りこむ
+  over: { name: '裏返る道', min: 0, max: 1, def: 1, master: 1 },   // 先の道が裏返しで来て、手前で表に返る
+  memo: { name: '消える道', min: 0, max: 1, def: 1, master: 1 },   // 遠くでは見えている道が、手前で消える
+  near: { name: '短い視界', min: 0, max: 1, def: 1, master: 1 },   // 道が、すぐ手前まで現れない
+  bolt: { name: '稲光', min: 0, max: 1, def: 1, master: 1 },       // 真っ暗な中、拍に合わせて一瞬だけ照らされる
+  spin: { name: '傾く世界', min: 0, max: 1, def: 1, master: 1 },   // 2拍ごとに画面が大きく左右へ傾く
+  mute: { name: '無音', min: 0, max: 1, def: 1, master: 1 },       // 曲が聞こえなくなる
 };
+// 時間差操作の遅れ(秒)、横風の強さ(マス毎秒)、裏返る道などが正しい姿に戻る時刻(到達の何秒前か)
+export const LAG = 0.17, WIND = 1.3, TURN_AT = 0.5, NEAR = 0.85, MEMO = 0.5;
+// その演出がかかっている列に1を立てた表。1つもなければ null
+export function zone(c, k, late = 0) { let a = null, on = -1; const put = b => { if (on >= 0) { a ||= new Uint8Array(c.rows + 1); a.fill(1, Math.min(c.rows, on), Math.min(c.rows + 1, b)); } }; for (const e of c.events || []) if (e[1] === k) { if (e[2] > 0.5) { if (on < 0) on = Math.max(0, e[0] + late); } else { put(e[0]); on = -1; } } put(c.rows + 1); return a; }
+export const windAt = (row, sub) => Math.floor(row / (sub * 2)) & 1 ? 1 : -1;
 export const BLIND = 4; // 盲目タイルの暗闇が続く拍数。譜面ごとに master.blind で変えられる
 export const WORLDS = [
   { id: 'garden', name: 'そらの庭', en: 'SKY GARDEN' },
