@@ -21,6 +21,7 @@ let agK = '', agV; // 記録をまとめて数えたもの。記録が増えた�
 export function agg() {
   const L = officialRef(), k = revision() + ':' + L.length; if (k === agK) return agV; agK = k; const a = { stars: 0, songs: 0, miha: 0, short: 0, long: 0, quad: 0, quad3: 0, lv: 0, sss: 0, s: 0, hp: 0, xp: 0, wx: new Set(), read: 0, loc: 0, fast: 0 };
   for (const id of PAST) for (const d of DIFFS) a.stars += rec(diffKey(id, d.id)).stars;
+  const here = new Set(L.map(c => c.id)); for (const k in store.courses) { const id = /^ss-\d+/.exec(k)?.[0]; if (id && L.length && !here.has(id)) a.stars += rec(k).stars; } // いまの一覧にない曲の星も残す
   for (const c of L) { let n = 0, n3 = 0; DIFFS.forEach((d, i) => { const r = rec(diffKey(c.id, d.id)); a.stars += r.stars; if (r.score >= 1e6) a.sss++; if (r.score >= 92e4) a.s++; if (!r.clears) return; n++; if (r.stars === 3) { n3++; if (i === 2) a.hp++; if (i === 3) a.xp++; } a.lv = Math.max(a.lv, c.lv?.[i] || 0); if (i === 3) { a.wx.add(c.world); if (c.hid?.[1] >= 15) a.read++; if (c.loc) a.loc++; } }); if (n) { a.songs++; if (c.artist === '御葉') a.miha++; if (c.seconds <= 20) a.short++; if (c.seconds >= 120) a.long++; if (c.bpm >= 300) a.fast++; } if (n === 4) a.quad++; if (n3 === 4) a.quad3++; }
   a.wx = a.wx.size; return agV = a;
 }
