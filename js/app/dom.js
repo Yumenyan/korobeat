@@ -8,3 +8,6 @@ export const download = (data, name, type = 'application/octet-stream') => { con
 // 通貨の印
 export const cur = { coin: '<i class="coin" title="コイン"></i>', ticket: '<i class="tkt" title="カプセル券"></i>', shard: '<i class="shd" title="かけら"></i>' };
 export const loot = r => '<span class="lts">' + [r.coins ? `<span class="lt">${cur.coin}${r.coins.toLocaleString()}</span>` : '', r.tickets ? `<span class="lt">${cur.ticket}${r.tickets}</span>` : '', r.shards ? `<span class="lt">${cur.shard}${r.shards}</span>` : ''].join('') + '</span>';
+
+// 公式の記録ではないことを、人に見せる画面で示す印
+export const UGC = '<span class="ugc">創作譜面</span>';

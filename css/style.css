@@ -246,3 +246,12 @@ i.md{display:inline-block;flex:none;width:58px}i.md svg{display:block;width:100%
 .onb{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.5em;margin:0 auto 6px;font:800 16px/1.4 var(--jp);color:#fff;text-shadow:0 0 10px var(--b),0 1px 3px var(--ink)}.res.one h2{font-size:clamp(26px,5.4vw,48px);white-space:nowrap;margin-bottom:4px}.onb em{font:900 13px/1.7 var(--jp);background:var(--b);color:var(--ink);padding:0 .8em;border-radius:var(--rd);text-shadow:none}
 /* 演出の強さ「最小」: 画面の部品の動きを止める */
 [data-fx=min] :is(#title,#select,#result,#pause,#sheet,#capsule) *,[data-fx=min] :is(#title,#select,#result,#pause,#sheet,#capsule) *::before,[data-fx=min] :is(#title,#select,#result,#pause,#sheet,#capsule) *::after{animation-duration:1ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition:none!important}[data-fx=min] #hud .trk b{animation:none!important}
+
+/* 創作譜面(マイコース)の印。結果・プレイ中・一覧・曲の情報で同じ形 */
+.ugc{display:inline-block;flex:none;font:900 12px/1.5 var(--jp);padding:.1em .7em;background:#ffd23e;color:#1b1430;border:2px dashed #1b1430;text-shadow:none;white-space:nowrap}
+.rtt .ugc{font-size:17px;transform:rotate(-3deg)}
+.res .big{position:relative}.big .ugc{position:absolute;font-size:18px;left:calc(50% + 130px);bottom:18%;transform:rotate(-6deg)}
+@media(max-width:520px){.big .ugc{left:auto;right:0;bottom:-16px;font-size:13px}}
+.song small .ugc{font-size:10px;padding:0 .4em;border-width:1px;margin-right:.5em}
+.mrl .ugc{font-size:10px;padding:0 .4em;border-width:1px;margin-left:.5em}
+.hugc{position:absolute;left:calc(var(--pad) + env(safe-area-inset-left));bottom:calc(var(--pad) + env(safe-area-inset-bottom))}
