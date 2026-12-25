@@ -1,13 +1,13 @@
 // 記録・設定(localStorage)と制作データ(IndexedDB)
-const KEY = 'korobeat.v1'; const def = { courses: {}, skin: 'koro', trail: 'auto', diff: {}, filter: { ai: false, short: false, lv: [1, 30], bpm: [0, 500] }, level: 'n', sort: 'order', seen: {}, settings: { music: 0.9, sfx: 0.8, latency: 0, sens: 1, quality: 'auto', motion: true, vibrate: true, fx: 'calm', mouse: 'follow' } };
+const KEY = 'korobeat.v1'; const def = { courses: {}, skin: 'koro', trail: 'auto', diff: {}, filter: { ai: false, short: false, lv: [1, 30], bpm: [0, 500] }, level: 'n', sort: 'order', seen: {}, settings: { music: 0.9, sfx: 0.8, latency: 0, sens: 1, quality: 'auto', motion: true, vibrate: true, fx: globalThis.matchMedia?.('(prefers-reduced-motion:reduce)').matches ? 'min' : 'calm', mouse: 'follow' } };
 let S; try { S = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { S = {}; } S = { ...def, ...S, settings: { ...def.settings, ...(S.settings || {}) } };
 export const store = S; export const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { } };
 // 記録はコース×難易度ごと。id は diffKey() の結果(NORMALはコースidそのまま)
-const blank = { best: 0, gems: 0, checks: 0, plays: 0, clears: 0, perfect: false, score: 0, combo: 0, stars: 0 };
-export const rec = id => { const o = { ...blank, ...S.courses[id] }; if (!o.stars && o.clears) o.stars = o.perfect ? 3 : 1; return o; };
+const blank = { best: 0, gems: 0, checks: 0, plays: 0, clears: 0, perfect: false, score: 0, combo: 0, stars: 0, one: false };
+export const rec = id => { const o = { ...blank, ...S.courses[id] }; if (!o.stars && o.clears) o.stars = o.perfect ? 3 : 1; if (o.stars >= 2) o.one = true; /* 星2つ以上は、再開せずに走りきった時だけ付く。印ができる前の記録もこれで分かる */ return o; };
 export const totalGems = () => Object.values(S.courses).reduce((a, c) => a + (c.gems || 0), 0);
 export function record(id, r) {
-  const o = rec(id), n = { ...o, plays: o.plays + 1, best: Math.max(o.best, r.progress), gems: Math.max(o.gems, r.gems), checks: Math.max(o.checks, r.checks), clears: o.clears + (r.clear ? 1 : 0), perfect: o.perfect || r.stars === 3, score: Math.max(o.score, r.score), combo: Math.max(o.combo, r.combo), stars: Math.max(o.stars, r.stars) };
+  const o = rec(id), n = { ...o, plays: o.plays + 1, best: Math.max(o.best, r.progress), gems: Math.max(o.gems, r.gems), checks: Math.max(o.checks, r.checks), clears: o.clears + (r.clear ? 1 : 0), perfect: o.perfect || r.stars === 3, score: Math.max(o.score, r.score), combo: Math.max(o.combo, r.combo), stars: Math.max(o.stars, r.stars), one: o.one || (r.clear && !r.resumed) };
   S.courses[id] = n; rev++; save(); return { newBest: r.progress > o.best + 0.0005, newScore: r.score > o.score, old: o, now: n };
 }
 // 前回のチェックポイント。譜面が作り直されていたら(sigが違ったら)使わない。レベルの数字だけの見直しでは消さない(3つ目が数字だけの古い控えは、列とジェムの数で見る)。クリアすると消える

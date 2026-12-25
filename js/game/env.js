@@ -42,12 +42,13 @@ export class Env {
     this.hemi.intensity = L.hemi[0] + (L.hemi[1] - L.hemi[0]) * k; this.sun.intensity = (L.sun[0] + (L.sun[1] - L.sun[0]) * k) * (1 + sig.beat * (L.pulse || 0));
     const z = ballZ - 7; this.sun.target.position.set(0, 0, z); this.sun.position.set(L.dir[0] * 22, L.dir[1] * 22, z + L.dir[2] * 22); this.sky.position.copy(cam.position);
     for (const f of this.followers) f.mesh.position.set(f.x + cam.position.x * f.kx, f.y, f.z + cam.position.z * f.kz);
+    const few = (sig.deco ?? 1) < 0.3; /* 演出「最小」: 背景の飾りを半分に間引く(左右の対ごと) */
     for (const s of this.scat) {
       const cz = cam.position.z * s.par, off = cam.position.z * (1 - s.par), i0 = Math.ceil((-cz - s.back) / s.every); let c = 0;
       for (let i = i0; c < s.n; i++) {
         const dist = i * s.every + cz; if (dist > s.range) break; let o = s.cache.get(i);
         if (!o) { const r = mulberry((i * 2654435761 ^ s.seed * 40503) >>> 0); r(); o = { x: 0, y: 0, z: 0, s: 1, rx: 0, ry: 0, rz: 0, u: r(), i }; if (s.place(i, r, o) === false) o.skip = true; o.y0 = o.y; o.x0 = o.x; o.s0 = o.s; s.cache.set(i, o); if (s.cache.size > s.n * 2) for (const q of s.cache.keys()) if (q < i0 - 2) s.cache.delete(q); }
-        if (o.skip) continue; if (s.move) s.move(o, t, sig, dist); let g = s.grow ? Math.min(1, (s.range - dist) / s.grow) : 1; g = g * g * (3 - 2 * g); const a = o.s;
+        if (o.skip || (few && (i >> 1) & 1)) continue; if (s.move) s.move(o, t, sig, dist); let g = s.grow ? Math.min(1, (s.range - dist) / s.grow) : 1; g = g * g * (3 - 2 * g); const a = o.s;
         _p.set(o.x, o.y, -i * s.every + o.z + off); _q.setFromEuler(_e.set(o.rx, o.ry, o.rz)); Array.isArray(a) ? _s.set(a[0] * g, a[1] * g, a[2] * g) : _s.setScalar(a * g); s.m.setMatrixAt(c++, _m.compose(_p, _q, _s));
       }
       s.m.count = c; s.m.visible = c > 0; send(s.m.instanceMatrix, c);

@@ -70,7 +70,7 @@ export const KIT = {
 const HOUSE = { ui: { ink: '#10172f', a: '#2f6fe0', b: '#ffc93d' }, sh: 'none', rd: 2, rp: 'stretch', sc: '#f4f6ff', bar: '#ffc93d', b: ['#fffaf0', '#c98a16', '#ffc22e', '#141a33'], p: ['#ffc93d', '#a86c0c', '#fff3c4', '#141a33'], o: ['#1b2444e6', '#0b1022', '#5f76b8', '#f4f6ff'], k: ['#fffaf0', '#c98a16', '#ffc22e', '#141a33'] };
 const dark = c => { const n = parseInt(c.slice(1, 7), 16); return (n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11 < 110; };
 const mix = (a, b, t) => { const p = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), x = p(a), y = p(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
-export const DC = { e: '#3ecf8e', n: '#4bb8ff', h: '#ff9a3c', x: '#ff5fa2' };
+export const DC = { e: '#3ecf8e', n: '#4bb8ff', h: '#ff9a3c', x: '#ff5fa2', m: '#a77bff' }; // 難易度の色。m=MASTER
 const cache = {};
 function vars(id, ui) {
   if (cache[id]) return cache[id]; const K = KIT[id] || HOUSE, fr = (k, q = K[k]) => url(FR[id](q[0], q[1], q[2], k)), v = {}, D = [mix(ui.ink, '#000000', .1), mix(ui.ink, '#000000', .5), ui.b, '#ffffff'];

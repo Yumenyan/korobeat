@@ -1,6 +1,6 @@
 // 画面の手ざわり。押した所からはじける欠片、場面の切り替わりで走るタイルの幕、数字の回転。3Dの描画には触れず、合成だけで動くものに限る
 import { $, el } from './dom.js';
-const calm = matchMedia('(prefers-reduced-motion:reduce)'), H = document.documentElement;
+const H = document.documentElement, still = matchMedia('(prefers-reduced-motion:reduce)'), calm = { get matches() { return still.matches || H.dataset.fx === 'min'; } };
 // 欠片の形は世界ごと: 花びら・折り紙・泡・歯・四角・氷・菱・粒・星・火花・頁・星
 const CUT = { garden: 'ellipse(50% 30%)', paper: 'polygon(0 0,100% 30%,40% 100%)', abyss: 'circle(50%)', clock: 'polygon(30% 0,70% 0,70% 30%,100% 30%,100% 70%,70% 70%,70% 100%,30% 100%,30% 70%,0 70%,0 30%,30% 30%)', neon: 'polygon(0 35%,100% 35%,100% 65%,0 65%)', aurora: 'polygon(50% 0,72% 50%,50% 100%,28% 50%)', dune: 'polygon(50% 0,100% 50%,50% 100%,0 50%)', candy: 'circle(42%)', orbit: 'polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%)', forge: 'polygon(45% 0,60% 0,56% 100%,48% 100%)', library: 'polygon(0 10%,90% 0,100% 90%,10% 100%)', circus: 'polygon(50% 0,63% 36%,100% 38%,70% 60%,81% 100%,50% 76%,19% 100%,30% 60%,0 38%,37% 36%)' };
 const lay = document.createElement('div'); lay.id = 'juice'; lay.setAttribute('aria-hidden', 'true'); document.body.append(lay);

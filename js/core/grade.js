@@ -46,3 +46,11 @@ export function realOf(G, c, d = 'x') {
 export const M_AT = 2.2, M_STEP = 0.16;
 // bare=仕掛けの重さを一切数えない(仕掛けに慣れきった人にとっての、配置だけの難しさ)
 export function gradeMaster(c, bare) { const F = burden(c), m = measure(c, bare ? F.fill(1) : F.map(Math.sqrt)); /* 仕掛けは慣れるので、重さは半分だけ数える。残りは配置の難しさで満たす */ let z = 0; for (const k in WT) z += (m[k] - WT[k][1]) * WT[k][0]; z += m.mind * 1.6 + (m.exact - 4) * 0.35; /* 猶予の短さは、EXPERTまでより重く見る */ return { level: 31 + (z - M_AT) / M_STEP, z, ...m }; }
+// EASYとNORMALの表示レベル。この2つには空中避けがなく、1回ごとの動きもやさしいので、難しさの差は「どれだけ長く、休みなく動かされるか」で付く。
+// 30秒を基準に、長さが倍になるごとに上げる(動きの多い譜面ほど大きく)。15秒より短い曲は少し下げる。17より上は伸びを緩める。
+// 譜面作りは元の値(level)だけを見るので、ここを変えても譜面は変わらない
+export function tireOf(c, lv = c.level || 1) {
+  const R = c.rows, sec = R / c.timing.rowsPerSec(0); let n = 0, x = c.route?.[0] ?? 0; for (let r = 1; r < R; r++) if (Math.abs((c.route?.[r] ?? x) - x) > 0.55) { n++; x = c.route[r]; }
+  const busy = Math.max(0.55, Math.min(1.3, n / sec)), v = lv + (sec > 30 ? 2.4 * Math.log2(sec / 30) * busy : sec < 15 ? -1.5 * Math.log2(15 / Math.max(6, sec)) * Math.min(1, lv / 12) : 0);
+  return Math.max(1, Math.min(30, Math.round(v > 17 && v > lv ? Math.max(lv, 17 + (v - 17) * 0.6) : v)));
+}

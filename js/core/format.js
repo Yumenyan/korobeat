@@ -149,7 +149,7 @@ export function inflate(c) {
   };
 }
 export function deflate(c) {
-  const { timing, floor, obj, env, route, issues, ...rest } = c;
+  const { timing, floor, obj, env, route, issues, dl, ...rest } = c;
   return { // scale: レベルの目盛りが何段階か(以前の12段階で保存されたものと区別する)
     ...rest, v: FORMAT, ...(c.level ? { scale: 31 } : {}), floor: packGrid(floor), obj: packGrid(obj),
     env: { low: packEnv(env.low), mid: packEnv(env.mid), high: packEnv(env.high), pitch: packEnv(env.pitch || []) },

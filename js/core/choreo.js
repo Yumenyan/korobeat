@@ -153,7 +153,7 @@ export function choreograph(c, { d = 'h', power: P0 = 0.5, trick = 0, seed = 1, 
   for (let r = 0; r < rows; r++) if (!path[r].air) free(r, path[r].lo, path[r].hi);
   for (const n of notes) if (g.obj[n.t]?.[n.to] === '.') g.obj[n.t][n.to] = '*';
   // --- 4. 通れるかを確かめ、詰まった所だけ緩める
-  delete g.keep; const out = { ...c, ...g, diff: d, speed: Z ? 14 : Math.min(9.2, Vmax * 1.35) }; delete out.plan; delete out.level; delete out.floatLv; mend(out, path); out.gridX = undefined;
+  delete g.keep; const out = { ...c, ...g, diff: d, speed: Z ? 14 : Math.min(9.2, Vmax * 1.35) }; delete out.plan; delete out.level; delete out.dl; delete out.floatLv; mend(out, path); out.gridX = undefined;
   finishGems(out, { rps, grid, sub }); checkpoints(out, sections, bar); accentTiles(out, grid); stage(out, sections, bar); out.moves = notes.map(n => [n.t, n.from, n.to, n.air ? 1 : 0]); out.used = Object.keys(used); if (dressed) out.dressed = dressed; return out;
 }
 export function mend(c, path) {
